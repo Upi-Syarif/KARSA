@@ -2,8 +2,11 @@
 
 Rancangan basis data KARSA (Katalog Arsip Referensi Sharing Antar Juara), notasi crow's foot.
 
-- `ERD_KARSA.drawio`: berkas sumber diagram (buka di app.diagrams.net)
-- `ERD_KARSA.png` / `ERD_KARSA.pdf`: hasil gambar diagram
-- `KARSA.sql`: skema MySQL/MariaDB (6 tabel), bisa di-import lewat phpMyAdmin
+| Berkas | Isi |
+|---|---|
+| `ERD.png`, `ERD.svg` | Diagram ERD, 9 tabel |
+| `01_skema.sql` | Skema MySQL 8.0.16 ke atas, dijalankan dari basis data kosong |
+| `02_data.sql` | Data contoh |
+| `03_query.sql` | 9 query untuk halaman aplikasi |
 
-Catatan: harus disepakati kelompok sebelum dipakai sebagai skema final.
+Urutan menjalankan: 01_skema.sql, 02_data.sql, lalu 03_query.sql.
