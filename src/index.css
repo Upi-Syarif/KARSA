@@ -1,0 +1,258 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #14213d;
+  --color-navy-900: #0c1529;
+  --color-navy-700: #1d2d52;
+  --color-navy-600: #2a3d68;
+  --color-gold: #ffc928;
+  --color-gold-600: #e6ad00;
+  --color-gold-100: #fff4cc;
+  --color-paper: #f8fafc;
+  --color-ink: #0f172a;
+  --color-silver: #c7cfdc;
+  --color-bronze: #d99a62;
+  /* Tema map arsip: kertas krem dan garis tipis */
+  --color-kertas: #fbf7ee;
+  --color-garis: #dcd8ce;
+
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+
+  --animate-naik: naik 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-podium: podium 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes naik {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Pilar podium terbuka dari bawah ke atas (clip-path), teks di dalamnya tidak ikut gepeng. */
+  @keyframes podium {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+}
+
+@layer base {
+  /* Latar dasar navy + tanpa overscroll bounce: tidak pernah ada celah putih di atas navbar. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    background-color: #14213d;
+    overscroll-behavior-y: none;
+  }
+  body {
+    overscroll-behavior-y: none;
+  }
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+  /* Cincin fokus dua lapis: navy terlihat di latar terang, emas terlihat di latar navy (R-32). */
+  :focus-visible {
+    outline: 3px solid var(--color-navy);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-gold);
+  }
+  /* Kursor menandai semua kontrol aktif; kontrol nonaktif menolak (R-39). */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  label:has(> input:not(:disabled)),
+  [role='button'],
+  [role='tab'] {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+  ::selection {
+    @apply bg-gold text-navy;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition
+      duration-150 select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+  }
+  /* Target sentuh 44px di HP, lebih ringkas di layar dengan pointer (R-03). */
+  .btn-sm {
+    @apply min-h-11 rounded-lg px-3.5 py-2 text-xs sm:min-h-9;
+  }
+  .btn-gold {
+    @apply bg-gold text-navy shadow-[0_3px_0_0_var(--color-gold-600)] hover:brightness-105;
+  }
+  .btn-navy {
+    @apply bg-navy text-white shadow-[0_3px_0_0_var(--color-navy-900)] hover:bg-navy-700;
+  }
+  .btn-outline {
+    @apply border border-navy/15 bg-white text-navy hover:border-navy/40;
+  }
+  .btn-ghost {
+    @apply text-navy hover:bg-navy/5;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white shadow-[0_3px_0_0_#991b1b] hover:bg-red-700;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-semibold text-ink;
+  }
+  .hint {
+    @apply mt-1.5 text-xs text-slate-500;
+  }
+  .input {
+    @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-ink transition
+      placeholder:text-slate-500 hover:border-slate-400 focus:border-navy;
+  }
+  /* Pilihan berbentuk kartu/chip dengan input sr-only tetap menunjukkan fokus keyboard. */
+  .pilihan:has(> input:focus-visible) {
+    outline: 3px solid var(--color-navy);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--color-gold);
+  }
+  .kartu {
+    @apply rounded-2xl border border-slate-200 bg-white;
+  }
+  .wadah {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+}
+
+/* ---------------- Tekstur & aksen geometris ---------------- */
+
+/* Titik halus di latar terang */
+.pola-titik {
+  background-image: radial-gradient(rgb(20 33 61 / 0.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* Grid garis di latar navy */
+.pola-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Garis diagonal tipis */
+.pola-diagonal {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(20 33 61 / 0.045) 0 1px,
+    transparent 1px 12px
+  );
+}
+
+/* Sudut terlipat seperti map arsip */
+.sudut-arsip {
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+
+/* Hero Beranda: garis kuning di bawah "juara" tercoret sekali dari kiri ke kanan seperti spidol.
+   pathLength=1 di <path>, jadi panjang garis selalu 1 berapa pun lebar katanya. */
+.coretan-tangan {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: coretan 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+}
+@keyframes coretan {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coretan-tangan {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Kotak cari katalog: sembunyikan tombol "x" bawaan browser, diganti tombol hapus sendiri. */
+.kotak-cari::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* ---------------- Tema "map arsip juara" ---------------- */
+
+/* Grid kertas sangat tipis untuk latar section */
+.tekstur-kertas {
+  background-image:
+    linear-gradient(rgb(20 33 61 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(20 33 61 / 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Kertas catatan bergaris horizontal (kartu indeks) */
+.kertas-bergaris {
+  background-color: var(--color-kertas);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 27px,
+    rgb(20 33 61 / 0.08) 27px 28px
+  );
+  background-position: 0 14px;
+}
+
+/* Tepi kiri tiket berlubang (perforasi) */
+.tiket-perforasi {
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 6px, #000 6.5px) 0 0 / 100% 22px repeat-y;
+  mask: radial-gradient(circle at 0 50%, transparent 6px, #000 6.5px) 0 0 / 100% 22px repeat-y;
+}
+
+/* Teks yang distabilo kuning (ikut terbungkus per baris) */
+.teks-stabilo {
+  background-image: linear-gradient(transparent 52%, rgb(255 201 40 / 0.65) 52%, rgb(255 201 40 / 0.65) 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Stempel muncul sekali saat discroll */
+.animasi-stempel {
+  animation: stempel 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes stempel {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toast-masuk {
+  animation: naik 0.25s ease-out both;
+}
+
+/* Kurangi animasi bila pengguna memintanya */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
