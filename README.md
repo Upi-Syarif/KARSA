@@ -40,7 +40,7 @@ Tombol "Kembalikan data awal" di footer hanya mereset data tiruan, tidak memenga
 | Endpoint | Metode | Keterangan |
 |---|---|---|
 | `/auth/daftar.php` | POST JSON `{nama, email, kata_sandi}` | 201, 422 (`galat` per kolom), 409 email kembar |
-| `/auth/masuk.php` | POST JSON `{email, kata_sandi}` | 200, 401 (pesan sama untuk email/sandi salah), 403 nonaktif, 429 setelah 5 gagal per 5 menit per session |
+| `/auth/masuk.php` | POST JSON `{email, kata_sandi}` | 200, 401 (pesan sama untuk email tidak ada/sandi salah), 403 nonaktif, 422 format email salah, 429 setelah 5 gagal per 5 menit per session |
 | `/auth/keluar.php` | POST | hapus session dan cookie |
 | `/auth/saya.php` | GET | `{"pengguna": {...} | null}` |
 | `/admin/cek.php` | GET | contoh endpoint khusus admin (401/403) |

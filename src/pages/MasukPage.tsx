@@ -13,13 +13,6 @@ interface StateMasuk {
   perlu?: Peran
 }
 
-/** Akun contoh dari docs/erd/02_data.sql (kata sandi uji tertulis di komentar file itu). Hanya untuk lokal. */
-const AKUN_DEMO = [
-  { label: 'Peserta', email: 'intan@karsa.test', sandi: 'karsa12345' },
-  { label: 'Pemenang', email: 'raka@karsa.test', sandi: 'karsa12345' },
-  { label: 'Admin', email: 'admin@karsa.test', sandi: 'karsa12345' },
-]
-
 const pesanPerlu: Record<Peran, string> = {
   user: 'Masuk dengan akun peserta untuk melanjutkan, misalnya untuk booking konsultasi.',
   pemenang: 'Halaman ini khusus tim pemenang. Masuk dengan akun yang dibuatkan admin.',
@@ -70,6 +63,7 @@ export function MasukPage() {
             id="email"
             type="email"
             autoComplete="email"
+            maxLength={150}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nama@kampus.ac.id"
@@ -93,35 +87,6 @@ export function MasukPage() {
           {memproses ? 'Memproses...' : 'Masuk'}
         </button>
       </form>
-
-      {/* Akun uji coba untuk demo/presentasi: klik "Isi" lalu tekan Masuk */}
-      <div className="mt-6 rounded-2xl border border-dashed border-navy/20 bg-white p-4">
-        <p className="text-xs font-semibold text-slate-600">Akun uji coba</p>
-        <ul className="mt-3 divide-y divide-slate-100">
-          {AKUN_DEMO.map((a) => (
-            <li key={a.label} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="min-w-0 text-sm">
-                <p className="font-semibold text-navy">{a.label}</p>
-                <p className="truncate font-mono text-xs text-slate-600">
-                  {a.email} · {a.sandi}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail(a.email)
-                  setSandi(a.sandi)
-                  setGalat(null)
-                }}
-                aria-label={`Isi otomatis akun ${a.label}`}
-                className="btn btn-sm btn-outline shrink-0"
-              >
-                Isi
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
 
       <p className="mt-8 text-center text-sm text-slate-600">
         Belum punya akun?{' '}

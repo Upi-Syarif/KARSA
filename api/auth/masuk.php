@@ -28,15 +28,17 @@ $masukan = baca_json();
 $email = strtolower(trim((string) ($masukan['email'] ?? '')));
 $sandi = (string) ($masukan['kata_sandi'] ?? '');
 
-if ($email === '' || $sandi === '') {
-    $galat = [];
-    if ($email === '') {
-        $galat['email'] = 'Email wajib diisi.';
-    }
-    if ($sandi === '') {
-        $galat['kata_sandi'] = 'Kata sandi wajib diisi.';
-    }
-    kirim(422, ['pesan' => 'Email dan kata sandi wajib diisi.', 'galat' => $galat]);
+$galat = [];
+if ($email === '') {
+    $galat['email'] = 'Email wajib diisi.';
+} elseif (mb_strlen($email) > 150 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+    $galat['email'] = 'Format email belum benar.';
+}
+if ($sandi === '') {
+    $galat['kata_sandi'] = 'Kata sandi wajib diisi.';
+}
+if ($galat) {
+    kirim(422, ['pesan' => 'Periksa lagi email dan kata sandi.', 'galat' => $galat]);
 }
 
 $stmt = db()->prepare(
