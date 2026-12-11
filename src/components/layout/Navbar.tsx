@@ -3,13 +3,12 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LinkSection } from './LinkSection'
 import { useKarsa } from '../../context/karsa-context'
 import { useToast } from '../../context/toast-context'
-import { cx, inisial } from '../../lib/format'
+import { cx } from '../../lib/format'
 import { SECTION_BERANDA } from '../../lib/sectionBeranda'
 import { useSectionAktif } from '../../lib/useSectionAktif'
 import { IkonMenu, IkonSilang } from '../ui/Ikon'
 import { Logo } from './Logo'
 
-const labelPeran = { user: 'Peserta', pemenang: 'Pemenang', admin: 'Admin' } as const
 
 /** Menu khusus akun yang sedang login, tampil setelah tiga menu section Beranda. */
 function useMenuPeran() {
@@ -20,8 +19,18 @@ function useMenuPeran() {
   return []
 }
 
+/** Siluet pengguna standar (kepala + bahu) untuk akun tanpa foto profil. */
+function IkonProfil() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden>
+      <circle cx="12" cy="8.5" r="3.75" />
+      <path d="M4.75 19.25c0-3.6 3.25-6 7.25-6s7.25 2.4 7.25 6v.25a.75.75 0 0 1-.75.75H5.5a.75.75 0 0 1-.75-.75v-.25Z" />
+    </svg>
+  )
+}
+
 export function Navbar() {
-  const { penggunaAktif, keluar, timSaya } = useKarsa()
+  const { penggunaAktif, keluar } = useKarsa()
   const { tampilkan } = useToast()
   const menu = useMenuPeran()
   const navigate = useNavigate()
@@ -83,27 +92,35 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        {/* Kanan: [ikon profil + nama] | Keluar selalu tampil di baris atas (HP sampai desktop),
+            lalu tombol menu di bawah lg. Pengunjung: Masuk/Daftar (desktop) atau lewat menu (HP). */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {penggunaAktif ? (
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-full bg-white/10 text-xs font-bold text-gold ring-1 ring-gold/40">
-                  {inisial(penggunaAktif.nama)}
+            <>
+              <div className="flex min-w-0 items-center gap-2" title={penggunaAktif.nama}>
+                <span
+                  aria-hidden
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-slate-200"
+                >
+                  <IkonProfil />
                 </span>
-                <span className="leading-tight">
-                  <span className="block max-w-36 truncate text-sm font-semibold text-white">{penggunaAktif.nama}</span>
-                  <span className="block text-[11px] text-white/55">
-                    {labelPeran[penggunaAktif.peran]}
-                    {timSaya && ` · ${timSaya.nama_tim}`}
-                  </span>
+                {/* HP: nama depan saja; sm ke atas: nama lengkap, dipotong rapi sesuai ruang */}
+                <span className="max-w-[72px] truncate text-sm font-medium text-white min-[375px]:max-w-[95px] sm:max-w-[160px] lg:max-w-[140px] xl:max-w-[220px]">
+                  <span className="sm:hidden">{penggunaAktif.nama.split(' ')[0]}</span>
+                  <span className="hidden sm:inline">{penggunaAktif.nama}</span>
                 </span>
               </div>
-              <button onClick={onKeluar} disabled={sedangKeluar} className="btn btn-sm border border-white/15 text-white hover:bg-white/10">
+              <span aria-hidden className="h-4 w-px shrink-0 bg-white/20" />
+              <button
+                onClick={onKeluar}
+                disabled={sedangKeluar}
+                className="min-h-11 shrink-0 text-sm text-slate-300 transition-colors hover:text-gold disabled:opacity-60 lg:min-h-0 lg:py-2"
+              >
                 Keluar
               </button>
-            </div>
+            </>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 lg:flex">
               <Link to="/masuk" className="btn btn-sm text-white hover:bg-white/10">
                 Masuk
               </Link>
@@ -112,18 +129,18 @@ export function Navbar() {
               </Link>
             </div>
           )}
-        </div>
 
-        {/* Tombol menu HP */}
-        <button
-          onClick={() => setBukaMenu((b) => !b)}
-          className="grid size-11 place-items-center rounded-xl text-white hover:bg-white/10 lg:hidden"
-          aria-expanded={bukaMenu}
-          aria-controls="menu-hp"
-          aria-label={bukaMenu ? 'Tutup menu' : 'Buka menu'}
-        >
-          {bukaMenu ? <IkonSilang size={22} /> : <IkonMenu size={22} />}
-        </button>
+          {/* Tombol menu HP */}
+          <button
+            onClick={() => setBukaMenu((b) => !b)}
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-white hover:bg-white/10 lg:hidden"
+            aria-expanded={bukaMenu}
+            aria-controls="menu-hp"
+            aria-label={bukaMenu ? 'Tutup menu' : 'Buka menu'}
+          >
+            {bukaMenu ? <IkonSilang size={22} /> : <IkonMenu size={22} />}
+          </button>
+        </div>
       </nav>
 
       {/* Panel menu HP */}
@@ -133,20 +150,6 @@ export function Navbar() {
           onClick={(e) => (e.target as HTMLElement).closest('a') && setBukaMenu(false)}
           className="animate-naik max-h-[calc(100svh-4rem)] overflow-y-auto border-t border-white/10 bg-navy lg:hidden">
           <div className="wadah space-y-5 py-5">
-            {penggunaAktif && (
-              <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3">
-                <span className="grid size-10 place-items-center rounded-full bg-gold font-bold text-navy">
-                  {inisial(penggunaAktif.nama)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-white">{penggunaAktif.nama}</p>
-                  <p className="text-xs text-white/60">
-                    {labelPeran[penggunaAktif.peran]}
-                    {timSaya && ` · ${timSaya.nama_tim}`}
-                  </p>
-                </div>
-              </div>
-            )}
             <div className="flex flex-col">
               {SECTION_BERANDA.map((sec) => (
                 <LinkSection
@@ -164,11 +167,7 @@ export function Navbar() {
                 </NavLink>
               ))}
             </div>
-            {penggunaAktif ? (
-              <button onClick={onKeluar} disabled={sedangKeluar} className="btn w-full border border-white/15 text-white">
-                Keluar
-              </button>
-            ) : (
+            {!penggunaAktif && (
               <div className="grid grid-cols-2 gap-3">
                 <Link to="/masuk" className="btn border border-white/20 text-white">
                   Masuk

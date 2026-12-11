@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { StatusSesiBadge } from '../components/ui/Badge'
+import { Stabilo } from '../components/beranda/ArsipDekor'
 import { FotoTim } from '../components/ui/FotoTim'
-import { IkonJam, IkonKalender, IkonVideo } from '../components/ui/Ikon'
-import { JudulHalaman } from '../components/ui/JudulHalaman'
-import { Kosong } from '../components/ui/Kosong'
+import { IkonVideo } from '../components/ui/Ikon'
 import { Modal } from '../components/ui/Modal'
 import { useKarsa } from '../context/karsa-context'
 import { useToast } from '../context/toast-context'
-import { cx, formatTanggalPanjang, pecahTanggal, rentangJam, slotSudahLewat } from '../lib/format'
+import { cx, formatTanggalPanjang, rentangJam, slotSudahLewat } from '../lib/format'
 import type { Konsultasi } from '../types/karsa'
 import { LinkKatalog } from '../components/layout/LinkSection'
 
@@ -40,77 +38,72 @@ export function SesiSayaPage() {
     tampilkan(hasil.ok ? 'Sesi dibatalkan. Slotnya sudah dibuka lagi untuk peserta lain.' : hasil.pesan, hasil.ok ? 'info' : 'galat')
   }
 
+  /** Judul karya tim (karya disetujui terbaru), untuk konteks di kartu sesi. */
+  const karyaTim = (timId: number) =>
+    db.karya
+      .filter((x) => x.tim_id === timId && x.status === 'disetujui')
+      .sort((x, y) => y.karya_id - x.karya_id)[0]
+
   const kartuSesi = (k: Konsultasi) => {
     const slot = cariSlot(k.slot_id)!
     const tim = cariTim(slot.tim_id)
+    const karya = tim ? karyaTim(tim.tim_id) : undefined
     const topik = cariTopik(k.topik_id)
-    const t = pecahTanggal(slot.tanggal)
     const aktif = k.status === 'terjadwal' && !slotSudahLewat(slot.tanggal, slot.jam_selesai)
-    const lewat = k.status === 'terjadwal' && !aktif
+    // Tanda "baru" hanya selama sesinya masih aktif (setelah dibatalkan, statusnya yang ditampilkan).
+    const baru = k.konsultasi_id === idBaru && aktif
+    // Status hanya ditulis bila sesi tidak lagi akan datang (di daftar "Akan datang" sudah jelas).
+    const keterangan = k.status === 'dibatalkan' ? 'Dibatalkan' : !aktif ? 'Sudah lewat' : null
 
     return (
       <li
         key={k.konsultasi_id}
-        className={cx(
-          'kartu relative overflow-hidden',
-          k.konsultasi_id === idBaru && 'ring-4 ring-gold/60',
-          !aktif && 'bg-white/70',
-        )}
+        className={cx('rounded-lg border bg-white p-5', baru ? 'border-navy' : 'border-slate-200')}
       >
-        {aktif && <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-gold" />}
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
-          <div className="flex items-start gap-4 sm:w-56 sm:shrink-0 sm:flex-col">
-            <span className={cx('flex w-16 shrink-0 flex-col items-center overflow-hidden rounded-2xl text-center ring-1 ring-navy/15', !aktif && 'opacity-60')}>
-              <span className="w-full bg-navy py-1 text-[11px] font-bold text-gold uppercase">{t.hari}</span>
-              <span className="font-display text-2xl leading-8 font-extrabold text-navy">{t.tgl}</span>
-              <span className="pb-1.5 text-[11px] font-semibold text-slate-500 uppercase">{t.bulan}</span>
-            </span>
-            {tim && (
-              <div className="flex min-w-0 items-center gap-2.5">
-                <FotoTim tim={tim} className="size-9 shrink-0 rounded-full" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-navy">Tim {tim.nama_tim}</p>
-                  <p className="truncate text-xs text-slate-500">{tim.kampus}</p>
-                </div>
+        <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-start">
+          <div className="min-w-0">
+            {/* Tim & karya */}
+            <div className="flex items-center gap-3">
+              {tim && <FotoTim tim={tim} className="size-10 shrink-0 rounded-md" />}
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-navy">{tim ? `Tim ${tim.nama_tim}` : 'Tim tidak ditemukan'}</p>
+                {karya && <p className="truncate text-sm text-slate-600">{karya.judul}</p>}
               </div>
-            )}
-          </div>
+            </div>
 
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusSesiBadge status={k.status} />
-              {lewat && <span className="text-xs text-slate-500">Sesi sudah lewat</span>}
-              {k.konsultasi_id === idBaru && (
-                <span className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-navy">Baru dibooking</span>
+            {/* Jadwal, topik, pertanyaan */}
+            <dl className={cx('mt-4 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr]', !aktif && 'text-slate-600')}>
+              <dt className="text-slate-600">Jadwal</dt>
+              <dd className="font-medium text-navy">
+                {formatTanggalPanjang(slot.tanggal)}, {rentangJam(slot.jam_mulai, slot.jam_selesai)}
+              </dd>
+              <dt className="text-slate-600">Topik</dt>
+              <dd className="text-navy">{topik?.nama_topik ?? '-'}</dd>
+              {k.pertanyaan && (
+                <>
+                  <dt className="text-slate-600">Pertanyaan</dt>
+                  <dd className="text-slate-700">{k.pertanyaan}</dd>
+                </>
               )}
-            </div>
-            <div className="space-y-1.5 text-sm text-slate-700">
-              <p className="flex items-center gap-2">
-                <IkonKalender size={15} className="text-slate-500" /> {formatTanggalPanjang(slot.tanggal)}
+            </dl>
+
+            {(keterangan || baru) && (
+              <p className="relative isolate mt-4 text-xs font-semibold text-navy">
+                {baru ? <Stabilo>Baru dibooking</Stabilo> : <span className="text-slate-600">{keterangan}</span>}
               </p>
-              <p className="flex items-center gap-2">
-                <IkonJam size={15} className="text-slate-500" /> {rentangJam(slot.jam_mulai, slot.jam_selesai)}
-              </p>
-            </div>
-            <p className="text-sm">
-              <span className="text-slate-500">Topik: </span>
-              <span className="rounded-md bg-navy/5 px-2 py-0.5 font-semibold text-navy">{topik?.nama_topik}</span>
-            </p>
-            {k.pertanyaan && (
-              <blockquote className="border-l-2 border-slate-200 pl-3 text-sm text-slate-600 italic">“{k.pertanyaan}”</blockquote>
             )}
           </div>
 
           {aktif && (
-            <div className="flex flex-col gap-2 sm:w-48 sm:shrink-0">
+            <div className="flex flex-col gap-2 sm:w-52">
               <a href={slot.link_meeting} target="_blank" rel="noopener noreferrer" className="btn btn-navy whitespace-nowrap">
                 <IkonVideo size={16} /> Gabung meeting
               </a>
-              <p className="truncate text-center text-[11px] text-slate-500" title={slot.link_meeting}>
+              <p className="truncate text-center text-xs text-slate-600" title={slot.link_meeting}>
                 {slot.link_meeting.replace(/^https?:\/\//, '')}
               </p>
-              <button onClick={() => setAkanDibatalkan(k)} className="btn btn-sm btn-ghost mt-1 text-red-700 hover:bg-red-50">
-                Batalkan Sesi
+              <button onClick={() => setAkanDibatalkan(k)} className="btn btn-sm btn-ghost text-red-700 hover:bg-red-50">
+                Batalkan sesi
               </button>
             </div>
           )}
@@ -123,49 +116,66 @@ export function SesiSayaPage() {
   const timBatal = slotBatal ? cariTim(slotBatal.tim_id) : undefined
 
   return (
-    <>
+    // Kanvas kertas bergrid seperti Beranda; -mb-20 menutup margin atas Footer supaya grid menyambung.
+    <div className="tekstur-kertas -mb-20 min-h-[calc(100svh-4rem)] bg-[#F8FAFC] pb-20">
       <title>Sesi Saya | KARSA</title>
-      <JudulHalaman
-        label="Peserta"
-        judul="Sesi Saya"
-        deskripsi="Semua jadwal konsultasi yang sudah kamu booking. Link meeting bisa langsung diklik saat waktunya tiba."
-        aksi={
-          <LinkKatalog className="btn btn-gold self-start sm:self-auto">
+
+      <header className="wadah pt-10 sm:pt-14">
+        <div className="flex flex-col gap-5 border-b border-slate-300 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-2xl">
+            {/* Coretan stabilo kuning: aksen tipografi yang sama dengan judul Beranda */}
+            <h1 className="relative isolate text-2xl font-bold text-navy sm:text-3xl">
+              <Stabilo>Sesi Saya</Stabilo>
+            </h1>
+            <p className="mt-2 text-slate-600">
+              Semua jadwal konsultasi yang sudah kamu booking. Link meeting bisa langsung diklik saat waktunya tiba.
+            </p>
+          </div>
+          <LinkKatalog className="btn shrink-0 self-start border border-navy/25 bg-white text-navy hover:bg-slate-50 sm:self-auto">
             Cari tim lain
           </LinkKatalog>
-        }
-      />
-      <div className="wadah space-y-12 py-10 sm:py-14">
-        <section>
-          <h2 className="mb-5 flex items-baseline gap-3 text-xl font-extrabold text-navy sm:text-2xl">
-            Akan datang <span className="text-sm font-medium text-slate-500">{mendatang.length}</span>
+        </div>
+      </header>
+
+      <div className="wadah space-y-8 pt-8 pb-10">
+        {/* Kartu arsip utama: garis navy di atas menandai bagian terpenting (jadwal yang akan datang) */}
+        <section
+          aria-labelledby="judul-mendatang"
+          className="rounded-lg border border-t-4 border-slate-200 border-t-navy bg-white p-6 sm:p-8"
+        >
+          <h2
+            id="judul-mendatang"
+            className="mb-6 flex items-baseline gap-2 border-b border-slate-200 pb-4 text-lg font-bold text-navy sm:text-xl"
+          >
+            Akan datang <span className="text-sm font-medium text-slate-600">{mendatang.length}</span>
           </h2>
           {mendatang.length === 0 ? (
-            <Kosong
-              judul="Belum ada sesi terjadwal"
-              aksi={
-                <LinkKatalog className="btn btn-navy">
-                  Buka katalog karya
-                </LinkKatalog>
-              }
-            >
-              Buka salah satu karya di katalog, lalu tekan "Booking Konsultasi dengan Tim Ini".
-            </Kosong>
+            // Kosong yang datar dan terpusat: teks + satu tombol, tanpa ikon dan pola arsir
+            <div className="mx-auto max-w-md py-10 text-center">
+              <p className="text-lg font-semibold text-navy">Belum ada sesi terjadwal</p>
+              <p className="mt-1.5 text-sm text-slate-600">
+                Buka salah satu karya di katalog, lalu tekan “Booking Konsultasi dengan Tim Ini”.
+              </p>
+              <LinkKatalog className="btn btn-navy mt-6">Buka katalog karya</LinkKatalog>
+            </div>
           ) : (
-            <ul className="space-y-4">
-              {mendatang.map(kartuSesi)}
-            </ul>
+            <ul className="space-y-4">{mendatang.map(kartuSesi)}</ul>
           )}
         </section>
 
+        {/* Riwayat memakai wadah yang sama, garis atas abu-abu karena kepentingannya lebih rendah */}
         {riwayat.length > 0 && (
-          <section>
-            <h2 className="mb-5 flex items-baseline gap-3 text-xl font-extrabold text-navy sm:text-2xl">
-              Riwayat <span className="text-sm font-medium text-slate-500">{riwayat.length}</span>
+          <section
+            aria-labelledby="judul-riwayat"
+            className="rounded-lg border border-t-4 border-slate-200 border-t-slate-300 bg-white p-6 sm:p-8"
+          >
+            <h2
+              id="judul-riwayat"
+              className="mb-6 flex items-baseline gap-2 border-b border-slate-200 pb-4 text-lg font-bold text-navy sm:text-xl"
+            >
+              Riwayat <span className="text-sm font-medium text-slate-600">{riwayat.length}</span>
             </h2>
-            <ul className="space-y-4">
-              {riwayat.map(kartuSesi)}
-            </ul>
+            <ul className="space-y-4">{riwayat.map(kartuSesi)}</ul>
           </section>
         )}
       </div>
@@ -192,6 +202,6 @@ export function SesiSayaPage() {
           </button>
         </div>
       </Modal>
-    </>
+    </div>
   )
 }
