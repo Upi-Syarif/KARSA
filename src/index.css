@@ -125,6 +125,10 @@
     @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-ink transition
       placeholder:text-slate-500 hover:border-slate-400 focus:border-navy;
   }
+  /* Kolom yang ditolak server (galat per kolom di form daftar); pesan teksnya tetap tampil di bawah. */
+  .input[aria-invalid='true'] {
+    @apply border-red-500;
+  }
   /* Pilihan berbentuk kartu/chip dengan input sr-only tetap menunjukkan fokus keyboard. */
   .pilihan:has(> input:focus-visible) {
     outline: 3px solid var(--color-navy);

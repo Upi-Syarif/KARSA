@@ -28,11 +28,21 @@ export function Navbar() {
   const lokasi = useLocation()
   const [bukaMenu, setBukaMenu] = useState(false)
 
-  const onKeluar = () => {
-    keluar()
+  const [sedangKeluar, setSedangKeluar] = useState(false)
+  const onKeluar = async () => {
+    setSedangKeluar(true)
+    // Pindah ke Beranda dulu: kalau sesi dihapus saat masih di halaman berpelindung,
+    // RequireRole akan lebih dulu melempar ke /masuk dengan pesan "perlu masuk".
     setBukaMenu(false)
     navigate('/')
-    tampilkan('Kamu sudah keluar. Sampai ketemu lagi!', 'info')
+    try {
+      await keluar()
+      tampilkan('Kamu sudah keluar. Sampai ketemu lagi!', 'info')
+    } catch (e) {
+      tampilkan(e instanceof Error ? e.message : 'Gagal keluar. Coba lagi.', 'galat')
+    } finally {
+      setSedangKeluar(false)
+    }
   }
 
   // Di Beranda: section yang sedang dibaca. Di detail karya: Katalog Karya tetap aktif.
@@ -88,7 +98,7 @@ export function Navbar() {
                   </span>
                 </span>
               </div>
-              <button onClick={onKeluar} className="btn btn-sm border border-white/15 text-white hover:bg-white/10">
+              <button onClick={onKeluar} disabled={sedangKeluar} className="btn btn-sm border border-white/15 text-white hover:bg-white/10">
                 Keluar
               </button>
             </div>
@@ -155,7 +165,7 @@ export function Navbar() {
               ))}
             </div>
             {penggunaAktif ? (
-              <button onClick={onKeluar} className="btn w-full border border-white/15 text-white">
+              <button onClick={onKeluar} disabled={sedangKeluar} className="btn w-full border border-white/15 text-white">
                 Keluar
               </button>
             ) : (

@@ -81,7 +81,7 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
             {booking && (
               <div className="rounded-xl bg-paper p-3 text-sm">
                 <p>
-                  <span className="font-semibold text-ink">{peserta?.nama ?? 'Peserta'}</span>
+                  <span className="font-semibold text-ink">{peserta?.nama ?? `Peserta #${booking!.pengguna_id}`}</span>
                   <span className="text-slate-500"> · topik </span>
                   <span className="font-semibold text-navy">{topik?.nama_topik}</span>
                 </p>

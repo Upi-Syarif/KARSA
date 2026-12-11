@@ -24,7 +24,7 @@ export function KelolaAkunPemenang() {
   const akunPemenang = db.pengguna
     .filter((p) => p.peran === 'pemenang')
     .map((p) => {
-      const relasi = db.anggota_tim.find((a) => a.pengguna_id === p.pengguna_id)
+      const relasi = db.anggota_tim.findLast((a) => a.pengguna_id === p.pengguna_id)
       return { p, tim: db.tim.find((t) => t.tim_id === relasi?.tim_id) }
     })
     .sort((a, b) => b.p.dibuat_pada.localeCompare(a.p.dibuat_pada))

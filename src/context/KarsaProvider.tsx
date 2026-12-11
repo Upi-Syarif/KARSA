@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buatDataAwal, FOTO_DEFAULT_TIM } from '../data/mockData'
+import { apiAuth } from '../lib/api'
 import { hapusSemuaBerkas } from '../lib/berkas'
 import { slotSudahLewat, tanggalLokal, waktuSekarangISO } from '../lib/format'
-import type { Hasil, KarsaDB, Karya, Konsultasi, Lomba, Pengguna, SlotKonsultasi, Tim } from '../types/karsa'
+import type { AnggotaTim, Hasil, KarsaDB, Karya, Konsultasi, Lomba, Pengguna, PenggunaSesi, SlotKonsultasi, Tim } from '../types/karsa'
 import { KarsaContext, type KarsaContextValue } from './karsa-context'
 
 /** Naikkan versi saat data awal berubah, supaya cache lama di browser tidak terbaca lagi. */
-const KUNCI_DB = 'karsa:db:v4'
-const KUNCI_DB_LAMA = ['karsa:db:v1', 'karsa:db:v2', 'karsa:db:v3']
-const KUNCI_SESI = 'karsa:sesi:v1'
+const KUNCI_DB = 'karsa:db:v5'
+const KUNCI_DB_LAMA = ['karsa:db:v1', 'karsa:db:v2', 'karsa:db:v3', 'karsa:db:v4']
+/** Kunci sesi lama (login tiruan di localStorage). Login kini memakai cookie session dari API. */
+const KUNCI_SESI_LAMA = 'karsa:sesi:v1'
 
 function muatDB(): KarsaDB {
   try {
@@ -21,9 +23,10 @@ function muatDB(): KarsaDB {
   return buatDataAwal()
 }
 
-function muatSesi(): number | null {
-  const v = Number(localStorage.getItem(KUNCI_SESI))
-  return Number.isFinite(v) && v > 0 ? v : null
+/** Tim seorang pemenang. Memakai baris TERAKHIR yang cocok (baris tambahan pemetaan database diutamakan). */
+function timDari(anggota: AnggotaTim[], daftarTim: Tim[], penggunaId: number): Tim | null {
+  const relasi = anggota.findLast((a) => a.pengguna_id === penggunaId)
+  return daftarTim.find((t) => t.tim_id === relasi?.tim_id) ?? null
 }
 
 const idBerikut = <T,>(daftar: T[], ambil: (x: T) => number) =>
@@ -38,31 +41,41 @@ const URL_RE = /^https?:\/\/[^\s.]+\.[^\s]+$/i
 
 export function KarsaProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<KarsaDB>(muatDB)
-  const [sesiId, setSesiId] = useState<number | null>(muatSesi)
+  const [penggunaAktif, setPenggunaAktif] = useState<PenggunaSesi | null>(null)
+  const [memuatSesi, setMemuatSesi] = useState(true)
 
   // Ref selalu berisi state terbaru, supaya aksi bisa memvalidasi lalu
   // mengembalikan hasil secara sinkron ke komponen pemanggil.
   const dbRef = useRef(db)
-  const sesiRef = useRef(sesiId)
+  const penggunaRef = useRef<PenggunaSesi | null>(null)
 
   const simpan = useCallback((berikut: KarsaDB) => {
     dbRef.current = berikut
     setDb(berikut)
   }, [])
 
-  const aturSesi = useCallback((id: number | null) => {
-    sesiRef.current = id
-    setSesiId(id)
+  const aturPengguna = useCallback((p: PenggunaSesi | null) => {
+    penggunaRef.current = p
+    setPenggunaAktif(p)
   }, [])
+
+  // Saat web dibuka: tanya API siapa yang sedang login (cookie session).
+  useEffect(() => {
+    localStorage.removeItem(KUNCI_SESI_LAMA)
+    let batal = false
+    apiAuth
+      .saya()
+      .then((p) => !batal && aturPengguna(p))
+      .catch(() => !batal && aturPengguna(null))
+      .finally(() => !batal && setMemuatSesi(false))
+    return () => {
+      batal = true
+    }
+  }, [aturPengguna])
 
   useEffect(() => {
     localStorage.setItem(KUNCI_DB, JSON.stringify(db))
   }, [db])
-
-  useEffect(() => {
-    if (sesiId) localStorage.setItem(KUNCI_SESI, String(sesiId))
-    else localStorage.removeItem(KUNCI_SESI)
-  }, [sesiId])
 
   // Sinkron antar-tab browser
   useEffect(() => {
@@ -72,38 +85,23 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
         dbRef.current = berikut
         setDb(berikut)
       }
-      if (e.key === KUNCI_SESI) {
-        const v = Number(e.newValue)
-        aturSesi(Number.isFinite(v) && v > 0 ? v : null)
-      }
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [aturSesi])
-
-  const penggunaAktif = useMemo(() => {
-    const p = db.pengguna.find((x) => x.pengguna_id === sesiId)
-    return p && p.status_akun === 'aktif' ? p : null
-  }, [db.pengguna, sesiId])
+  }, [])
 
   const timSaya = useMemo(() => {
     if (penggunaAktif?.peran !== 'pemenang') return null
-    const relasi = db.anggota_tim.find((a) => a.pengguna_id === penggunaAktif.pengguna_id)
-    return db.tim.find((t) => t.tim_id === relasi?.tim_id) ?? null
+    return timDari(db.anggota_tim, db.tim, penggunaAktif.pengguna_id)
   }, [db.anggota_tim, db.tim, penggunaAktif])
 
   /** Pengguna aktif berdasarkan state terbaru (dipakai di dalam aksi). */
-  const aktorSaatIni = useCallback((): Pengguna | null => {
-    const p = dbRef.current.pengguna.find((x) => x.pengguna_id === sesiRef.current)
-    return p && p.status_akun === 'aktif' ? p : null
-  }, [])
+  const aktorSaatIni = useCallback((): PenggunaSesi | null => penggunaRef.current, [])
 
   const timAktor = useCallback((): Tim | null => {
     const aktor = aktorSaatIni()
     if (aktor?.peran !== 'pemenang') return null
-    const d = dbRef.current
-    const relasi = d.anggota_tim.find((a) => a.pengguna_id === aktor.pengguna_id)
-    return d.tim.find((t) => t.tim_id === relasi?.tim_id) ?? null
+    return timDari(dbRef.current.anggota_tim, dbRef.current.tim, aktor.pengguna_id)
   }, [aktorSaatIni])
 
   const value = useMemo<KarsaContextValue>(() => {
@@ -118,43 +116,30 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
       penggunaAktif,
       timSaya,
 
-      /* ------------------------------ Auth ------------------------------ */
-      masuk(email, kata_sandi) {
-        const p = dbRef.current.pengguna.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
-        if (!p || p.kata_sandi !== kata_sandi) return gagal('Email atau kata sandi tidak cocok.')
-        if (p.status_akun === 'nonaktif') return gagal('Akun ini sedang dinonaktifkan. Hubungi admin KARSA.')
-        aturSesi(p.pengguna_id)
-        return ok(p)
+      /* --------------------------- Auth (API PHP) --------------------------- */
+      memuatSesi,
+
+      async masuk(email, kata_sandi) {
+        const p = await apiAuth.masuk(email, kata_sandi)
+        aturPengguna(p)
+        return p
       },
 
-      daftar({ nama, email, kata_sandi }) {
-        if (nama.trim().length < 3) return gagal('Nama minimal 3 huruf.')
-        if (!EMAIL_RE.test(email.trim())) return gagal('Format email belum benar.')
-        if (kata_sandi.length < 6) return gagal('Kata sandi minimal 6 karakter.')
-        if (emailTerpakai(email)) return gagal('Email ini sudah terdaftar. Coba masuk saja.')
-        const d = dbRef.current
-        const baru: Pengguna = {
-          pengguna_id: idBerikut(d.pengguna, (p) => p.pengguna_id),
-          nama: nama.trim(),
-          email: email.trim().toLowerCase(),
-          kata_sandi,
-          peran: 'user',
-          status_akun: 'aktif',
-          dibuat_pada: waktuSekarangISO(),
-        }
-        simpan({ ...d, pengguna: [...d.pengguna, baru] })
-        aturSesi(baru.pengguna_id)
-        return ok(baru)
+      async daftar({ nama, email, kata_sandi }) {
+        await apiAuth.daftar({ nama, email, kata_sandi })
+        const p = await apiAuth.masuk(email, kata_sandi)
+        aturPengguna(p)
+        return p
       },
 
-      keluar() {
-        aturSesi(null)
+      async keluar() {
+        await apiAuth.keluar()
+        aturPengguna(null)
       },
 
       resetDemo() {
         hapusSemuaBerkas()
         simpan(buatDataAwal())
-        aturSesi(null)
       },
 
       /* ---------------------------- Pencarian --------------------------- */
@@ -454,7 +439,7 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
         return okKosong
       },
     }
-  }, [db, penggunaAktif, timSaya, aktorSaatIni, timAktor, simpan, aturSesi])
+  }, [db, penggunaAktif, memuatSesi, timSaya, aktorSaatIni, timAktor, simpan, aturPengguna])
 
   return <KarsaContext.Provider value={value}>{children}</KarsaContext.Provider>
 }

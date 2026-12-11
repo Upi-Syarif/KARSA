@@ -99,6 +99,17 @@ const anggota_tim: AnggotaTim[] = [
   { pengguna_id: 5, tim_id: 4 },
   { pengguna_id: 6, tim_id: 5 },
   { pengguna_id: 7, tim_id: 6 },
+  // Baris tambahan (hanya menambah): pemetaan anggota sesuai docs/erd/02_data.sql, karena login kini
+  // memakai pengguna_id dari database. Pasangan (2, 1) sudah ada di atas sehingga tidak diulang.
+  // Pencarian tim memakai baris TERAKHIR yang cocok, jadi baris ini diutamakan untuk id 3 sampai 7.
+  { pengguna_id: 3, tim_id: 1 },
+  { pengguna_id: 4, tim_id: 2 },
+  { pengguna_id: 5, tim_id: 2 },
+  { pengguna_id: 6, tim_id: 3 },
+  { pengguna_id: 7, tim_id: 4 },
+  { pengguna_id: 8, tim_id: 4 },
+  { pengguna_id: 9, tim_id: 5 },
+  { pengguna_id: 10, tim_id: 6 },
 ]
 
 const lomba: Lomba[] = [

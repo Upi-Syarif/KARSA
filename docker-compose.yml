@@ -1,0 +1,55 @@
+# KARSA: lingkungan lokal (MySQL 8 + API PHP + phpMyAdmin).
+# Jalankan: docker compose up -d --build
+# Kata sandi di bawah hanya untuk komputer lokal. Bisa ditimpa lewat file .env (lihat .env.example).
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-karsa}
+      MYSQL_USER: ${DB_USER:-karsa}
+      MYSQL_PASSWORD: ${DB_PASS:-karsa_lokal}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-root_lokal}
+    volumes:
+      - db_data:/var/lib/mysql
+      # Dijalankan sekali saat volume masih kosong, berurutan sesuai nama: 01 lalu 02.
+      - ./docs/erd/01_skema.sql:/docker-entrypoint-initdb.d/01_skema.sql:ro
+      - ./docs/erd/02_data.sql:/docker-entrypoint-initdb.d/02_data.sql:ro
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-karsa}
+      DB_USER: ${DB_USER:-karsa}
+      DB_PASS: ${DB_PASS:-karsa_lokal}
+    volumes:
+      - ./api:/var/www/html
+    ports:
+      - "${API_PORT:-8080}:80"
+
+  phpmyadmin:
+    image: phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PMA_HOST: db
+    ports:
+      - "${PMA_PORT:-8081}:80"
+
+volumes:
+  db_data:

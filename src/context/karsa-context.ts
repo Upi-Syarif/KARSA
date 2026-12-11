@@ -7,6 +7,7 @@ import type {
   Konsultasi,
   Lomba,
   Pengguna,
+  PenggunaSesi,
   Peringkat,
   SlotKonsultasi,
   StatusAkun,
@@ -63,14 +64,19 @@ export interface InputAkunPemenang {
 
 export interface KarsaContextValue {
   db: KarsaDB
-  penggunaAktif: Pengguna | null
-  /** Tim milik akun pemenang yang sedang login. */
+  /** Pengguna yang sedang login menurut API (auth/saya.php), atau null. */
+  penggunaAktif: PenggunaSesi | null
+  /** true selama pengecekan sesi pertama ke API belum selesai. */
+  memuatSesi: boolean
+  /** Tim milik akun pemenang yang sedang login (masih dari data tiruan). */
   timSaya: Tim | null
 
-  // Autentikasi
-  masuk: (email: string, kata_sandi: string) => Hasil<Pengguna>
-  daftar: (input: InputDaftar) => Hasil<Pengguna>
-  keluar: () => void
+  // Autentikasi (API PHP). Melempar ApiError bila gagal.
+  masuk: (email: string, kata_sandi: string) => Promise<PenggunaSesi>
+  /** Daftar akun user lalu langsung masuk. */
+  daftar: (input: InputDaftar) => Promise<PenggunaSesi>
+  keluar: () => Promise<void>
+  /** Mengembalikan data tiruan (karya, slot, dll.) ke awal. Tidak memengaruhi login. */
   resetDemo: () => void
 
   // Pencarian data

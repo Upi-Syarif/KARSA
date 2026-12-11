@@ -41,7 +41,7 @@ export function DaftarLaporan() {
                 <IkonBendera size={13} /> Laporan #{l.laporan_id}
               </span>
               <span>· {formatWaktuSingkat(l.dibuat_pada)}</span>
-              <span>· oleh {pelapor?.nama ?? 'Pengguna'}</span>
+              <span>· oleh {pelapor?.nama ?? `Peserta #${l.pengguna_id}`}</span>
               {l.status === 'menunggu' && jumlahLaporan > 1 && (
                 <span className="rounded-full bg-red-100 px-2 py-0.5 font-bold text-red-800">{jumlahLaporan} laporan untuk karya ini</span>
               )}

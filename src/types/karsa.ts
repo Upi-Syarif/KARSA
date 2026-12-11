@@ -28,6 +28,14 @@ export interface Tim {
   foto_url: string
 }
 
+/** Pengguna yang sedang login, dari API (auth/saya.php). Tidak pernah berisi kata sandi. */
+export interface PenggunaSesi {
+  pengguna_id: number
+  nama: string
+  email: string
+  peran: Peran
+}
+
 /** Tabel penghubung akun ber-peran 'pemenang' dengan timnya. */
 export interface AnggotaTim {
   pengguna_id: number

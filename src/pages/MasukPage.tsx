@@ -13,10 +13,11 @@ interface StateMasuk {
   perlu?: Peran
 }
 
+/** Akun contoh dari docs/erd/02_data.sql (kata sandi uji tertulis di komentar file itu). Hanya untuk lokal. */
 const AKUN_DEMO = [
-  { label: 'Peserta', email: 'raka@karsa.id', sandi: 'peserta123' },
-  { label: 'Pemenang', email: 'nadia@karsa.id', sandi: 'juara123' },
-  { label: 'Admin', email: 'admin@karsa.id', sandi: 'admin123' },
+  { label: 'Peserta', email: 'intan@karsa.test', sandi: 'karsa12345' },
+  { label: 'Pemenang', email: 'raka@karsa.test', sandi: 'karsa12345' },
+  { label: 'Admin', email: 'admin@karsa.test', sandi: 'karsa12345' },
 ]
 
 const pesanPerlu: Record<Peran, string> = {
@@ -33,15 +34,23 @@ export function MasukPage() {
   const [email, setEmail] = useState('')
   const [sandi, setSandi] = useState('')
   const [galat, setGalat] = useState<string | null>(null)
+  const [memproses, setMemproses] = useState(false)
 
-  const kirim = (e: FormEvent) => {
+  const kirim = async (e: FormEvent) => {
     e.preventDefault()
-    const hasil = masuk(email, sandi)
-    if (!hasil.ok) return setGalat(hasil.pesan)
-    const p = hasil.data
-    tampilkan(`Halo, ${p.nama.split(' ')[0]}! Kamu berhasil masuk.`)
-    const tujuanCocok = state.dari && (!state.perlu || state.perlu === p.peran)
-    navigate(tujuanCocok ? state.dari! : BERANDA_PERAN[p.peran], { replace: true })
+    if (memproses) return
+    setGalat(null)
+    setMemproses(true)
+    try {
+      const p = await masuk(email, sandi)
+      tampilkan(`Halo, ${p.nama.split(' ')[0]}! Kamu berhasil masuk.`)
+      // Kembali ke halaman asal bila perannya cocok; selain itu ke halaman utama sesuai peran.
+      const tujuanCocok = state.dari && (!state.perlu || state.perlu === p.peran)
+      navigate(tujuanCocok ? state.dari! : BERANDA_PERAN[p.peran], { replace: true })
+    } catch (err) {
+      setGalat(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.')
+      setMemproses(false)
+    }
   }
 
   return (
@@ -80,7 +89,9 @@ export function MasukPage() {
           />
         </div>
         <PesanGalat pesan={galat} />
-        <button type="submit" className="btn btn-navy w-full py-3.5">Masuk</button>
+        <button type="submit" disabled={memproses} aria-busy={memproses} className="btn btn-navy w-full py-3.5">
+          {memproses ? 'Memproses...' : 'Masuk'}
+        </button>
       </form>
 
       {/* Akun uji coba untuk demo/presentasi: klik "Isi" lalu tekan Masuk */}

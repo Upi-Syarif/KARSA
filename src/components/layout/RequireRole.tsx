@@ -8,8 +8,17 @@ const nama: Record<Peran, string> = { user: 'peserta (User)', pemenang: 'tim Pem
 
 /** Membatasi halaman untuk peran tertentu. Pengunjung diarahkan ke /masuk. */
 export function RequireRole({ peran, children }: { peran: Peran; children: ReactNode }) {
-  const { penggunaAktif } = useKarsa()
+  const { penggunaAktif, memuatSesi } = useKarsa()
   const lokasi = useLocation()
+
+  // Jangan mengalihkan ke /masuk sebelum API menjawab siapa yang login.
+  if (memuatSesi) {
+    return (
+      <p role="status" className="wadah py-24 text-center text-sm text-slate-600">
+        Memeriksa sesi masuk...
+      </p>
+    )
+  }
 
   if (!penggunaAktif) {
     return <Navigate to="/masuk" replace state={{ dari: lokasi.pathname, perlu: peran }} />
