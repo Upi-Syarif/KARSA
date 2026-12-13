@@ -3,16 +3,13 @@ import type {
   Hasil,
   KarsaDB,
   Karya,
-  KategoriLomba,
   Konsultasi,
   Lomba,
   Pengguna,
   PenggunaSesi,
-  Peringkat,
   SlotKonsultasi,
   StatusAkun,
   Tim,
-  TingkatLomba,
   TopikKonsultasi,
 } from '../types/karsa'
 
@@ -20,26 +17,6 @@ export interface InputDaftar {
   nama: string
   email: string
   kata_sandi: string
-}
-
-export interface InputLombaBaru {
-  nama_lomba: string
-  penyelenggara: string
-  kategori: KategoriLomba
-  tingkat: TingkatLomba
-  tahun: number
-}
-
-export interface InputKarya {
-  judul: string
-  peringkat: Peringkat
-  lomba: { lomba_id: number } | { baru: InputLombaBaru }
-  ringkasan: string
-  analisis_kemenangan: string
-  file_bukti: string
-  file_cuplikan: string | null
-  link_pengumuman: string | null
-  izin_publikasi: boolean
 }
 
 export interface InputSlot {
@@ -95,13 +72,10 @@ export interface KarsaContextValue {
   laporkanKarya: (karyaId: number, alasan: string) => Hasil
 
   // Pemenang
-  unggahKarya: (input: InputKarya) => Hasil<Karya>
   tambahSlot: (input: InputSlot) => Hasil<SlotKonsultasi>
   hapusSlot: (slotId: number) => Hasil
 
   // Admin
-  setujuiKarya: (karyaId: number) => Hasil
-  tolakKarya: (karyaId: number, alasan: string) => Hasil
   putuskanLaporan: (laporanId: number, keputusan: 'hapus' | 'abaikan') => Hasil
   buatAkunPemenang: (input: InputAkunPemenang) => Hasil<Pengguna>
   ubahStatusAkun: (penggunaId: number, status: StatusAkun) => Hasil

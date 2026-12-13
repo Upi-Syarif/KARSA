@@ -273,7 +273,7 @@ export function BerandaPage() {
             ) : katalog.galat ? (
               <GagalMuat galat={katalog.galat} onCobaLagi={katalog.muatUlang} />
             ) : karyaTampil.length === 0 ? (
-              <Kosong judul="Katalog masih kosong">Karya yang sudah diverifikasi admin akan muncul di sini.</Kosong>
+              <Kosong judul="Katalog masih kosong">Karya juara pilihan KARSA akan muncul di sini.</Kosong>
             ) : karyaKatalog.length === 0 && sedangMencari ? (
               <Kosong
                 judul={`Belum ada karya yang cocok dengan "${cari.trim()}"${filter === 'Semua' ? '' : ` di ${filter}`}`}
@@ -301,7 +301,7 @@ export function BerandaPage() {
                   </button>
                 }
               >
-                Karya {filter === 'Semua' ? '' : NAMA_KATEGORI[filter]} yang sudah diverifikasi admin akan muncul di sini. Sambil menunggu,
+                Karya {filter === 'Semua' ? '' : NAMA_KATEGORI[filter]} pilihan KARSA akan muncul di sini. Sambil menunggu,
                 kamu bisa belajar dari karya kategori lain dulu.
               </Kosong>
             ) : (

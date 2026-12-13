@@ -38,7 +38,7 @@ Akun pemenang Tim Yu Ai Ai (dari `02b_katalog.sql`): `lutfi.astranauts@karsa.tes
 (bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang, dibuat admin.
 
 Pendaftaran mandiri selalu berperan `user`.
-Tombol "Kembalikan data awal" di footer hanya mereset data tiruan, tidak memengaruhi login.
+Tombol "Reset data contoh admin" di footer hanya mereset data contoh Dashboard Admin, tidak memengaruhi login atau database.
 
 ## API (folder `api/`)
 
@@ -72,8 +72,10 @@ punya satu booking terjadwal, jadi pemesanan ulang membuat baris baru. `dibatalk
 Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memakai prepared statement, dan hash kata sandi tidak pernah dikirim ke frontend.
 
 **Batasan saat ini:**
-- Dashboard Admin (verifikasi karya, laporan, akun pemenang) masih memakai data tiruan: karya yang disetujui di sana tidak
-  masuk katalog, laporan yang dikirim lewat API belum terlihat di sana, dan akun pemenang yang dibuat di sana belum bisa login.
+- Dashboard Admin (laporan karya, akun pemenang) masih memakai data contoh di browser: laporan yang dikirim lewat API
+  belum terlihat di sana, dan akun pemenang yang dibuat di sana belum bisa login. Tombol "Reset data contoh admin" di
+  footer mengembalikan data contoh itu.
+- Tahap demo: tidak ada yang bisa mengajukan karya. Isi katalog dipilih founder dan diinput langsung oleh admin.
 - Tim tanpa slot belum menampilkan jadwal di halaman booking sampai pemenangnya membuka slot.
 
 ## Struktur
@@ -99,7 +101,7 @@ src/
 | `/masuk`, `/daftar` | publik (daftar hanya untuk peran user) |
 | `/sesi-saya`      | user |
 | `/pemenang`       | pemenang — Atur Jadwal dan Sesi Booking |
-| `/admin`          | admin — verifikasi, laporan, akun pemenang |
+| `/admin`          | admin — laporan karya, akun pemenang |
 
 ## Menyambungkan fitur lain ke API
 

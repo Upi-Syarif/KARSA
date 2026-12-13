@@ -36,7 +36,7 @@ export function DetailKaryaPage() {
   if (detail.memuat) return <Memuat teks="Memuat karya..." className="wadah py-24 text-center text-sm text-slate-600" />
   // Publik hanya bisa membuka karya yang sudah disetujui; selain itu API menjawab 404.
   if (detail.galat?.status === 404 || detail.galat?.status === 400 || !Number.isInteger(idKarya)) {
-    return <NotFoundPage judul="Karya tidak ditemukan" pesan="Karya ini mungkin belum diverifikasi, sudah dihapus, atau tautannya salah." />
+    return <NotFoundPage judul="Karya tidak ditemukan" pesan="Karya ini mungkin sudah dihapus atau tautannya salah." />
   }
   if (detail.galat || !detail.data) {
     return (

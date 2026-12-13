@@ -36,9 +36,9 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col items-start gap-2 md:items-end md:text-right">
-          <p className="text-xs text-white/60">Data demo tersimpan di browser ini.</p>
+          <p className="text-xs text-white/60">Data admin masih contoh dan tersimpan di browser ini.</p>
           <button onClick={() => setKonfirmasi(true)} className="min-h-11 text-xs font-semibold text-white/70 underline underline-offset-4 hover:text-gold">
-            Kembalikan data awal
+            Reset data contoh admin
           </button>
         </div>
       </div>
@@ -49,8 +49,8 @@ export function Footer() {
       <Modal
         terbuka={konfirmasi}
         onTutup={() => setKonfirmasi(false)}
-        judul="Kembalikan data awal?"
-        deskripsi="Semua perubahan di browser ini (akun baru, booking, karya, laporan) akan dihapus dan diganti data contoh."
+        judul="Reset data contoh admin?"
+        deskripsi="Perubahan di Dashboard Admin pada browser ini (keputusan laporan dan akun pemenang) akan dihapus dan diganti data contoh. Data di database tidak terpengaruh."
       >
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button className="btn btn-outline" onClick={() => setKonfirmasi(false)} data-autofocus>
@@ -62,10 +62,10 @@ export function Footer() {
               resetDemo()
               setKonfirmasi(false)
               navigate('/')
-              tampilkan('Data demo sudah dikembalikan ke awal.', 'info')
+              tampilkan('Data contoh admin sudah direset.', 'info')
             }}
           >
-            Ya, kembalikan
+            Ya, reset
           </button>
         </div>
       </Modal>

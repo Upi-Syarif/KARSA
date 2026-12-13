@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buatDataAwal, FOTO_DEFAULT_TIM } from '../data/mockData'
 import { apiAuth } from '../lib/api'
-import { hapusSemuaBerkas } from '../lib/berkas'
 import { slotSudahLewat, tanggalLokal, waktuSekarangISO } from '../lib/format'
-import type { AnggotaTim, Hasil, KarsaDB, Karya, Konsultasi, Lomba, Pengguna, PenggunaSesi, SlotKonsultasi, Tim } from '../types/karsa'
+import type { AnggotaTim, Hasil, KarsaDB, Konsultasi, Pengguna, PenggunaSesi, SlotKonsultasi, Tim } from '../types/karsa'
 import { KarsaContext, type KarsaContextValue } from './karsa-context'
 
 /** Naikkan versi saat data awal berubah, supaya cache lama di browser tidak terbaca lagi. */
@@ -138,7 +137,6 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
       },
 
       resetDemo() {
-        hapusSemuaBerkas()
         simpan(buatDataAwal())
       },
 
@@ -224,69 +222,6 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
       },
 
       /* ----------------------------- Pemenang --------------------------- */
-      unggahKarya(input) {
-        const tim = timAktor()
-        if (!tim) return gagal('Akun ini belum ditautkan ke tim mana pun.')
-        if (input.judul.trim().length < 5) return gagal('Judul karya minimal 5 karakter.')
-        if (input.ringkasan.trim().length < 30) return gagal('Ringkasan minimal 30 karakter.')
-        if (input.analisis_kemenangan.trim().length < 30) return gagal('Analisis kemenangan minimal 30 karakter.')
-        if (!input.file_bukti) return gagal('File bukti juara wajib diunggah.')
-        if (input.link_pengumuman && !URL_RE.test(input.link_pengumuman.trim()))
-          return gagal('Link pengumuman harus diawali http:// atau https://')
-        if (!input.izin_publikasi) return gagal('Centang izin publikasi dulu sebelum mengirim.')
-
-        let d = dbRef.current
-        let lombaId: number
-        if ('lomba_id' in input.lomba) {
-          const id = input.lomba.lomba_id
-          if (!d.lomba.some((l) => l.lomba_id === id)) return gagal('Pilih lomba dari daftar.')
-          lombaId = id
-        } else {
-          const b = input.lomba.baru
-          const tahunIni = new Date().getFullYear()
-          if (b.nama_lomba.trim().length < 5) return gagal('Nama lomba minimal 5 karakter.')
-          if (b.penyelenggara.trim().length < 3) return gagal('Isi nama penyelenggara lomba.')
-          if (!Number.isInteger(b.tahun) || b.tahun < 2000 || b.tahun > tahunIni)
-            return gagal(`Tahun lomba harus antara 2000 dan ${tahunIni}.`)
-          const sama = d.lomba.find(
-            (l) => l.nama_lomba.toLowerCase() === b.nama_lomba.trim().toLowerCase() && l.tahun === b.tahun,
-          )
-          if (sama) {
-            lombaId = sama.lomba_id
-          } else {
-            const lombaBaru: Lomba = {
-              lomba_id: idBerikut(d.lomba, (l) => l.lomba_id),
-              nama_lomba: b.nama_lomba.trim(),
-              penyelenggara: b.penyelenggara.trim(),
-              kategori: b.kategori,
-              tingkat: b.tingkat,
-              tahun: b.tahun,
-            }
-            d = { ...d, lomba: [...d.lomba, lombaBaru] }
-            lombaId = lombaBaru.lomba_id
-          }
-        }
-
-        const karya: Karya = {
-          karya_id: idBerikut(d.karya, (k) => k.karya_id),
-          judul: input.judul.trim(),
-          peringkat: input.peringkat,
-          ringkasan: input.ringkasan.trim(),
-          analisis_kemenangan: input.analisis_kemenangan.trim(),
-          file_bukti: input.file_bukti,
-          file_cuplikan: input.file_cuplikan,
-          link_pengumuman: input.link_pengumuman?.trim() || null,
-          izin_publikasi: true,
-          status: 'menunggu',
-          alasan_penolakan: null,
-          tim_id: tim.tim_id,
-          lomba_id: lombaId,
-          dibuat_pada: waktuSekarangISO(),
-        }
-        simpan({ ...d, karya: [...d.karya, karya] })
-        return ok(karya)
-      },
-
       tambahSlot({ tanggal, jam_mulai, jam_selesai, link_meeting }) {
         const tim = timAktor()
         if (!tim) return gagal('Akun ini belum ditautkan ke tim mana pun.')
@@ -327,35 +262,6 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
       },
 
       /* ------------------------------- Admin ----------------------------- */
-      setujuiKarya(karyaId) {
-        if (aktorSaatIni()?.peran !== 'admin') return gagal('Khusus admin.')
-        const d = dbRef.current
-        const k = d.karya.find((x) => x.karya_id === karyaId)
-        if (!k || k.status !== 'menunggu') return gagal('Karya ini sudah tidak ada di antrean.')
-        simpan({
-          ...d,
-          karya: d.karya.map((x) =>
-            x.karya_id === karyaId ? { ...x, status: 'disetujui', alasan_penolakan: null } : x,
-          ),
-        })
-        return okKosong
-      },
-
-      tolakKarya(karyaId, alasan) {
-        if (aktorSaatIni()?.peran !== 'admin') return gagal('Khusus admin.')
-        if (alasan.trim().length < 10) return gagal('Tulis alasan penolakan minimal 10 karakter supaya tim paham apa yang perlu diperbaiki.')
-        const d = dbRef.current
-        const k = d.karya.find((x) => x.karya_id === karyaId)
-        if (!k || k.status !== 'menunggu') return gagal('Karya ini sudah tidak ada di antrean.')
-        simpan({
-          ...d,
-          karya: d.karya.map((x) =>
-            x.karya_id === karyaId ? { ...x, status: 'ditolak', alasan_penolakan: alasan.trim() } : x,
-          ),
-        })
-        return okKosong
-      },
-
       putuskanLaporan(laporanId, keputusan) {
         if (aktorSaatIni()?.peran !== 'admin') return gagal('Khusus admin.')
         const d = dbRef.current
