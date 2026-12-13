@@ -1,37 +1,55 @@
 import { useSearchParams } from 'react-router-dom'
-import { FormUnggahKarya } from '../components/pemenang/FormUnggahKarya'
-import { KaryaTimSaya } from '../components/pemenang/KaryaTimSaya'
 import { KelolaSlot } from '../components/pemenang/KelolaSlot'
+import { SesiBookingTim } from '../components/pemenang/SesiBookingTim'
 import { FotoTim } from '../components/ui/FotoTim'
 import { JudulHalaman } from '../components/ui/JudulHalaman'
 import { Kosong } from '../components/ui/Kosong'
+import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
 import { Tabs } from '../components/ui/Tabs'
 import { useKarsa } from '../context/karsa-context'
-import { slotSudahLewat } from '../lib/format'
+import { apiPemenang } from '../lib/api'
+import { labelTim } from '../lib/format'
+import { useMuat } from '../lib/useMuat'
 
-type KunciTab = 'karya' | 'unggah' | 'slot'
-const TAB_VALID: KunciTab[] = ['karya', 'unggah', 'slot']
+type KunciTab = 'jadwal' | 'sesi'
+const TAB_VALID: KunciTab[] = ['jadwal', 'sesi']
 
+/**
+ * Ruang Pemenang: satu akun per tim, hanya mengatur jadwal tim dan melihat sesi booking.
+ * Karya diunggah dan dikelola admin, jadi tidak ada form unggah di sini.
+ */
 export function PemenangPage() {
-  const { db, timSaya, penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useKarsa()
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab') as KunciTab | null
-  const tab: KunciTab = tabParam && TAB_VALID.includes(tabParam) ? tabParam : 'karya'
+  const tab: KunciTab = tabParam && TAB_VALID.includes(tabParam) ? tabParam : 'jadwal'
   const pilihTab = (t: KunciTab) => {
     // Pindah tab = navigasi maju; ScrollRestoration membawa layar ke atas secara instan.
-    setParams(t === 'karya' ? {} : { tab: t })
+    setParams(t === 'jadwal' ? {} : { tab: t })
   }
 
-  if (!timSaya) {
+  // Tim diambil API lewat anggota_tim (bukan data tiruan).
+  const data = useMuat(apiPemenang.jadwal, `jadwal-pemenang:${penggunaAktif?.pengguna_id ?? '-'}`)
+
+  if (data.memuat) return <Memuat teks="Memuat jadwal tim..." className="wadah py-24 text-center text-sm text-slate-600" />
+  if (data.galat?.status === 403) {
     return (
       <div className="wadah py-20">
-        <Kosong judul="Akun kamu belum ditautkan ke tim">Hubungi admin KARSA supaya akun ini ditautkan ke tim pemenang yang sesuai.</Kosong>
+        <Kosong judul="Akun kamu belum ditautkan ke tim">{data.galat.message}</Kosong>
+      </div>
+    )
+  }
+  if (data.galat || !data.data) {
+    return (
+      <div className="wadah py-20">
+        {data.galat && <GagalMuat galat={data.galat} onCobaLagi={data.muatUlang} />}
       </div>
     )
   }
 
-  const jumlahKarya = db.karya.filter((k) => k.tim_id === timSaya.tim_id).length
-  const slotMendatang = db.slot_konsultasi.filter((s) => s.tim_id === timSaya.tim_id && !slotSudahLewat(s.tanggal, s.jam_selesai)).length
+  const { tim, jadwal } = data.data
+  const jadwalMendatang = jadwal.filter((s) => s.status !== 'sudah_lewat').length
+  const sesiMendatang = jadwal.filter((s) => s.status === 'dipesan').length
 
   return (
     <>
@@ -39,13 +57,13 @@ export function PemenangPage() {
       <JudulHalaman
         label="Ruang Pemenang"
         judul={`Halo, ${penggunaAktif?.nama.split(' ')[0]}!`}
-        deskripsi="Kelola karya dan jadwal konsultasi tim kamu dari satu tempat."
+        deskripsi="Atur jadwal konsultasi tim kamu dan lihat siapa saja yang sudah booking."
         aksi={
           <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
-            <FotoTim tim={timSaya} className="size-12 rounded-xl" />
+            <FotoTim tim={tim} className="size-12 rounded-xl" />
             <div className="min-w-0">
-              <p className="truncate font-display font-bold">Tim {timSaya.nama_tim}</p>
-              <p className="truncate text-xs text-white/60">{timSaya.kampus}</p>
+              <p className="truncate font-display font-bold">{labelTim(tim.nama_tim)}</p>
+              <p className="truncate text-xs text-white/60">{tim.kampus}</p>
             </div>
           </div>
         }
@@ -53,18 +71,16 @@ export function PemenangPage() {
       <div className="wadah space-y-8 py-8 sm:py-10">
         <Tabs<KunciTab>
           daftar={[
-            { kunci: 'karya', label: 'Karya Tim Saya', jumlah: jumlahKarya },
-            { kunci: 'unggah', label: 'Unggah Karya Baru' },
-            { kunci: 'slot', label: 'Kelola Slot Konsultasi', jumlah: slotMendatang },
+            { kunci: 'jadwal', label: 'Atur Jadwal', jumlah: jadwalMendatang },
+            { kunci: 'sesi', label: 'Sesi Booking', jumlah: sesiMendatang },
           ]}
           aktif={tab}
           onPilih={pilihTab}
         />
         <div key={tab} className="animate-naik">
-          <h2 className="sr-only">{{ karya: 'Karya Tim Saya', unggah: 'Unggah Karya Baru', slot: 'Kelola Slot Konsultasi' }[tab]}</h2>
-          {tab === 'karya' && <KaryaTimSaya tim={timSaya} keUnggah={() => pilihTab('unggah')} />}
-          {tab === 'unggah' && <FormUnggahKarya onSelesai={() => pilihTab('karya')} />}
-          {tab === 'slot' && <KelolaSlot tim={timSaya} />}
+          <h2 className="sr-only">{tab === 'jadwal' ? 'Atur Jadwal' : 'Sesi Booking'}</h2>
+          {tab === 'jadwal' && <KelolaSlot jadwal={jadwal} onBerubah={data.muatUlang} />}
+          {tab === 'sesi' && <SesiBookingTim onBerubah={data.muatUlang} />}
         </div>
       </div>
     </>

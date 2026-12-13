@@ -1,17 +1,15 @@
 import { Link } from 'react-router-dom'
-import { useKarsa } from '../../context/karsa-context'
-import type { Karya } from '../../types/karsa'
+import { labelTim } from '../../lib/format'
+import type { KaryaKatalog } from '../../types/karsa'
 import { FotoTim } from '../ui/FotoTim'
 
 /**
  * Kartu katalog versi editorial: foto bersih tanpa tempelan, lalu tiga lapis teks
  * (kategori · lomba, judul, tim & kampus). Peringkat dan kode arsip ada di halaman detail.
+ * Data tim dan lomba ikut dalam item katalog dari API.
  */
-export function KaryaCard({ karya }: { karya: Karya }) {
-  const { cariTim, cariLomba } = useKarsa()
-  const tim = cariTim(karya.tim_id)
-  const lomba = cariLomba(karya.lomba_id)
-  if (!tim || !lomba) return null
+export function KaryaCard({ karya }: { karya: KaryaKatalog }) {
+  const { tim, lomba } = karya
 
   return (
     <Link
@@ -31,7 +29,7 @@ export function KaryaCard({ karya }: { karya: Karya }) {
         <h3 className="mt-2.5 line-clamp-2 text-lg leading-snug font-bold text-navy">{karya.judul}</h3>
         <div className="mt-auto min-w-0 pt-5">
           <div className="border-t border-slate-200 pt-4 text-sm">
-            <p className="truncate font-semibold text-ink">Tim {tim.nama_tim}</p>
+            <p className="truncate font-semibold text-ink">{labelTim(tim.nama_tim)}</p>
             <p className="truncate text-slate-500">{tim.kampus}</p>
           </div>
         </div>

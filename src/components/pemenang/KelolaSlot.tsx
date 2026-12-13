@@ -1,48 +1,99 @@
-import { useState, type FormEvent } from 'react'
-import { useKarsa } from '../../context/karsa-context'
+import { useRef, useState, type FormEvent } from 'react'
 import { useToast } from '../../context/toast-context'
-import { cx, pecahTanggal, rentangJam, slotSudahLewat, tanggalLokal } from '../../lib/format'
-import type { SlotKonsultasi, Tim } from '../../types/karsa'
+import { apiPemenang, pesanGalat, type InputJadwal } from '../../lib/api'
+import { cx, formatTanggalPanjang, pecahTanggal, rentangJam, tanggalLokal } from '../../lib/format'
+import type { JadwalTim } from '../../types/karsa'
 import { IkonJam, IkonSampah, IkonTambah, IkonVideo } from '../ui/Ikon'
 import { Kosong } from '../ui/Kosong'
 import { PesanGalat } from '../ui/Pesan'
 
-const awal = { tanggal: '', jam_mulai: '', jam_selesai: '', link_meeting: '' }
+const awal: InputJadwal = { tanggal: '', jam_mulai: '', jam_selesai: '', link_meeting: '' }
 
-export function KelolaSlot({ tim }: { tim: Tim }) {
-  const { db, tambahSlot, hapusSlot, bookingAktifSlot, cariPengguna, cariTopik } = useKarsa()
+/**
+ * Atur jadwal konsultasi tim (data dari API). Aturan dari server:
+ * - jam jadwal hanya bisa diubah/dihapus bila jadwal BELUM PERNAH dipesan (riwayat tidak berubah);
+ * - link meeting bisa diganti kapan saja, pemesan langsung melihatnya di Sesi Saya.
+ */
+export function KelolaSlot({ jadwal, onBerubah }: { jadwal: JadwalTim[]; onBerubah: () => void }) {
   const { tampilkan } = useToast()
-  const [f, setF] = useState(awal)
+  const [f, setF] = useState<InputJadwal>(awal)
   const [galat, setGalat] = useState<string | null>(null)
+  const [mengirim, setMengirim] = useState(false)
+  const [diubah, setDiubah] = useState<JadwalTim | null>(null)
   const [tampilLewat, setTampilLewat] = useState(false)
+  const [gantiLink, setGantiLink] = useState<{ slotId: number; link: string; galat: string | null } | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const jamTidakValid = !!f.jam_mulai && !!f.jam_selesai && f.jam_selesai <= f.jam_mulai
 
-  const slotTim = db.slot_konsultasi
-    .filter((s) => s.tim_id === tim.tim_id)
-    .sort((a, b) => (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai))
-  const mendatang = slotTim.filter((s) => !slotSudahLewat(s.tanggal, s.jam_selesai))
-  const lewat = slotTim.filter((s) => slotSudahLewat(s.tanggal, s.jam_selesai)).reverse()
-  const dibooking = mendatang.filter((s) => bookingAktifSlot(s.slot_id)).length
+  const mendatang = jadwal.filter((s) => s.status !== 'sudah_lewat')
+  const lewat = jadwal.filter((s) => s.status === 'sudah_lewat').reverse()
+  const dibooking = mendatang.filter((s) => s.status === 'dipesan').length
 
-  const kirim = (e: FormEvent) => {
+  const batalUbah = () => {
+    setDiubah(null)
+    setF(awal)
+    setGalat(null)
+  }
+
+  const kirim = async (e: FormEvent) => {
     e.preventDefault()
     setGalat(null)
-    const hasil = tambahSlot(f)
-    if (!hasil.ok) return setGalat(hasil.pesan)
-    setF((x) => ({ ...awal, link_meeting: x.link_meeting }))
-    tampilkan('Slot konsultasi ditambahkan dan langsung bisa dibooking peserta.')
+    setMengirim(true)
+    try {
+      if (diubah) {
+        await apiPemenang.ubah(diubah.slot_id, f)
+        tampilkan('Jadwal diperbarui.')
+        batalUbah()
+      } else {
+        await apiPemenang.tambah(f)
+        setF((x) => ({ ...awal, link_meeting: x.link_meeting }))
+        tampilkan('Slot konsultasi ditambahkan dan langsung bisa dibooking peserta.')
+      }
+      onBerubah()
+    } catch (err) {
+      setGalat(pesanGalat(err))
+    } finally {
+      setMengirim(false)
+    }
   }
 
-  const hapus = (s: SlotKonsultasi) => {
-    const hasil = hapusSlot(s.slot_id)
-    tampilkan(hasil.ok ? 'Slot dihapus.' : hasil.pesan, hasil.ok ? 'info' : 'galat')
+  const mulaiUbah = (s: JadwalTim) => {
+    setDiubah(s)
+    setF({ tanggal: s.tanggal, jam_mulai: s.jam_mulai, jam_selesai: s.jam_selesai, link_meeting: s.link_meeting })
+    setGalat(null)
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const barisSlot = (s: SlotKonsultasi, sudahLewat = false) => {
-    const booking = bookingAktifSlot(s.slot_id)
-    const peserta = booking ? cariPengguna(booking.pengguna_id) : undefined
-    const topik = booking ? cariTopik(booking.topik_id) : undefined
+  const hapus = async (s: JadwalTim) => {
+    try {
+      await apiPemenang.hapus(s.slot_id)
+      if (diubah?.slot_id === s.slot_id) batalUbah()
+      tampilkan('Slot dihapus.', 'info')
+    } catch (err) {
+      tampilkan(pesanGalat(err), 'galat')
+    }
+    onBerubah()
+  }
+
+  const simpanLink = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!gantiLink) return
+    try {
+      await apiPemenang.gantiLink(gantiLink.slotId, gantiLink.link)
+      setGantiLink(null)
+      tampilkan('Link meeting diperbarui. Pemesan langsung melihat link baru di Sesi Saya.')
+      onBerubah()
+    } catch (err) {
+      setGantiLink({ ...gantiLink, galat: pesanGalat(err) })
+    }
+  }
+
+  const barisSlot = (s: JadwalTim) => {
+    const booking = s.pesanan
+    const sudahLewat = s.status === 'sudah_lewat'
+    const bisaDiubah = !sudahLewat && !s.pernah_dipesan
+    const formLink = gantiLink?.slotId === s.slot_id ? gantiLink : null
     const t = pecahTanggal(s.tanggal)
     return (
       <li
@@ -69,37 +120,90 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
                 </span>
               )}
             </div>
-            <a
-              href={s.link_meeting}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 truncate text-xs text-slate-500 hover:text-navy"
-            >
-              <IkonVideo size={13} className="shrink-0" />
-              <span className="truncate">{s.link_meeting.replace(/^https?:\/\//, '')}</span>
-            </a>
+
+            {formLink ? (
+              <form onSubmit={(e) => void simpanLink(e)} className="space-y-2" noValidate>
+                <label htmlFor={`link-${s.slot_id}`} className="sr-only">
+                  Link meeting baru
+                </label>
+                <input
+                  id={`link-${s.slot_id}`}
+                  type="url"
+                  inputMode="url"
+                  value={formLink.link}
+                  onChange={(e) => setGantiLink({ ...formLink, link: e.target.value, galat: null })}
+                  className="input"
+                  autoFocus
+                />
+                <PesanGalat pesan={formLink.galat} />
+                <div className="flex gap-2">
+                  <button type="submit" className="btn btn-sm btn-navy">
+                    Simpan link
+                  </button>
+                  <button type="button" onClick={() => setGantiLink(null)} className="btn btn-sm btn-outline">
+                    Batal
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex min-w-0 items-center gap-3">
+                <a
+                  href={s.link_meeting}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-w-0 items-center gap-1.5 truncate text-xs text-slate-500 hover:text-navy"
+                >
+                  <IkonVideo size={13} className="shrink-0" />
+                  <span className="truncate">{s.link_meeting.replace(/^https?:\/\//, '')}</span>
+                </a>
+                {!sudahLewat && (
+                  <button
+                    type="button"
+                    onClick={() => setGantiLink({ slotId: s.slot_id, link: s.link_meeting, galat: null })}
+                    className="min-h-11 shrink-0 text-xs font-semibold text-navy underline underline-offset-4 hover:text-navy/70"
+                  >
+                    Ganti link
+                  </button>
+                )}
+              </div>
+            )}
+
             {booking && (
               <div className="rounded-xl bg-paper p-3 text-sm">
                 <p>
-                  <span className="font-semibold text-ink">{peserta?.nama ?? `Peserta #${booking!.pengguna_id}`}</span>
+                  <span className="font-semibold text-ink">{booking.nama_pemesan}</span>
                   <span className="text-slate-500"> · topik </span>
-                  <span className="font-semibold text-navy">{topik?.nama_topik}</span>
+                  <span className="font-semibold text-navy">{booking.nama_topik}</span>
                 </p>
                 <p className={cx('mt-1', booking.pertanyaan ? 'text-slate-600 italic' : 'text-slate-500')}>
                   {booking.pertanyaan ? `“${booking.pertanyaan}”` : 'Tidak menulis pertanyaan.'}
                 </p>
               </div>
             )}
+            {!booking && s.pernah_dipesan && !sudahLewat && (
+              <p className="text-xs text-slate-500">Pernah dipesan lalu dibatalkan, jadi jamnya tidak bisa diubah.</p>
+            )}
           </div>
-          {!booking && !sudahLewat && (
-            <button
-              onClick={() => hapus(s)}
-              className="grid size-11 shrink-0 place-items-center self-start rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
-              aria-label={`Hapus slot ${s.tanggal} ${s.jam_mulai}`}
-              title="Hapus slot"
-            >
-              <IkonSampah size={16} />
-            </button>
+          {bisaDiubah && (
+            <div className="flex shrink-0 items-start gap-1 self-start">
+              <button
+                type="button"
+                onClick={() => mulaiUbah(s)}
+                className="min-h-11 rounded-lg px-3 text-sm font-semibold text-navy hover:bg-slate-100"
+                aria-label={`Ubah slot ${s.tanggal} ${s.jam_mulai}`}
+              >
+                Ubah
+              </button>
+              <button
+                type="button"
+                onClick={() => void hapus(s)}
+                className="grid size-11 place-items-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+                aria-label={`Hapus slot ${s.tanggal} ${s.jam_mulai}`}
+                title="Hapus slot"
+              >
+                <IkonSampah size={16} />
+              </button>
+            </div>
           )}
         </div>
       </li>
@@ -108,10 +212,19 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
-      <form onSubmit={kirim} className="kartu space-y-4 self-start p-5 sm:p-6 lg:sticky lg:top-24" noValidate>
+      <form
+        ref={formRef}
+        onSubmit={(e) => void kirim(e)}
+        className="kartu scroll-mt-24 space-y-4 self-start p-5 sm:p-6 lg:sticky lg:top-24"
+        noValidate
+      >
         <div>
-          <h3 className="text-lg font-bold text-navy">Buka slot baru</h3>
-          <p className="text-sm text-slate-500">Slot langsung terlihat di halaman booking tim kamu.</p>
+          <h3 className="text-lg font-bold text-navy">{diubah ? 'Ubah jadwal' : 'Buka slot baru'}</h3>
+          <p className="text-sm text-slate-500">
+            {diubah
+              ? `Jadwal ${formatTanggalPanjang(diubah.tanggal)}, ${rentangJam(diubah.jam_mulai, diubah.jam_selesai)}.`
+              : 'Slot langsung terlihat di halaman booking tim kamu.'}
+          </p>
         </div>
         <div>
           <label htmlFor="tanggal" className="label">Tanggal</label>
@@ -148,9 +261,20 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
           />
         </div>
         <PesanGalat pesan={galat} />
-        <button type="submit" disabled={jamTidakValid} className="btn btn-navy w-full">
-          <IkonTambah size={16} /> Tambah slot
+        <button type="submit" disabled={jamTidakValid || mengirim} className="btn btn-navy w-full">
+          {diubah ? (
+            mengirim ? 'Menyimpan...' : 'Simpan perubahan'
+          ) : (
+            <>
+              <IkonTambah size={16} /> {mengirim ? 'Menyimpan...' : 'Tambah slot'}
+            </>
+          )}
         </button>
+        {diubah && (
+          <button type="button" onClick={batalUbah} className="btn btn-outline w-full">
+            Batal ubah
+          </button>
+        )}
       </form>
 
       <div className="min-w-0 space-y-6">
@@ -170,7 +294,7 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
         {mendatang.length === 0 ? (
           <Kosong judul="Belum ada slot mendatang">Buka slot pertama lewat form di samping supaya peserta bisa booking.</Kosong>
         ) : (
-          <ul className="space-y-3">{mendatang.map((s) => barisSlot(s))}</ul>
+          <ul className="space-y-3">{mendatang.map(barisSlot)}</ul>
         )}
 
         {lewat.length > 0 && (
@@ -178,7 +302,7 @@ export function KelolaSlot({ tim }: { tim: Tim }) {
             <button onClick={() => setTampilLewat((v) => !v)} className="min-h-11 text-sm font-semibold text-slate-600 hover:text-navy" aria-expanded={tampilLewat}>
               {tampilLewat ? '▾' : '▸'} Slot yang sudah lewat ({lewat.length})
             </button>
-            {tampilLewat && <ul className="mt-3 space-y-3">{lewat.map((s) => barisSlot(s, true))}</ul>}
+            {tampilLewat && <ul className="mt-3 space-y-3">{lewat.map(barisSlot)}</ul>}
           </div>
         )}
       </div>

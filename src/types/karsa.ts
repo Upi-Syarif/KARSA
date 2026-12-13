@@ -109,6 +109,8 @@ export interface TopikKonsultasi {
 }
 
 export type StatusKonsultasi = 'terjadwal' | 'dibatalkan'
+/** Siapa yang membatalkan sesi; null bila belum dibatalkan (atau data lama sebelum kolom ini ada). */
+export type PembatalSesi = 'user' | 'pemenang' | null
 
 export interface Konsultasi {
   konsultasi_id: number
@@ -144,6 +146,110 @@ export interface KarsaDB {
   topik_konsultasi: TopikKonsultasi[]
   konsultasi: Konsultasi[]
   laporan: Laporan[]
+}
+
+// ----------------------------------------------------------------------------
+// Data dari API PHP (api/katalog, api/sesi, api/pemenang). Bentuknya mengikuti response JSON.
+// ----------------------------------------------------------------------------
+
+/** Tim seperti dikirim API. foto_url bisa null (tim belum mengunggah foto). */
+export interface TimApi {
+  tim_id: number
+  nama_tim: string
+  kampus: string
+  foto_url: string | null
+}
+
+/** Satu kartu katalog: karya disetujui beserta tim dan lombanya. */
+export interface KaryaKatalog {
+  karya_id: number
+  judul: string
+  peringkat: Peringkat
+  ringkasan: string
+  tim: TimApi
+  lomba: Lomba
+}
+
+/** Jadwal kosong untuk publik (tanpa link meeting). */
+export interface JadwalPublik {
+  slot_id: number
+  tanggal: string
+  jam_mulai: string
+  jam_selesai: string
+}
+
+export interface KaryaDetail extends KaryaKatalog {
+  analisis_kemenangan: string
+  link_pengumuman: string | null
+  diunggah_pada: string
+  /** Nama anggota tim saja, ketua lebih dulu. */
+  anggota: string[]
+  jumlah_jadwal_kosong: number
+  jadwal_terdekat: JadwalPublik | null
+  /** true bila peserta yang sedang login sudah pernah melaporkan karya ini. */
+  sudah_lapor: boolean
+}
+
+/** Data halaman booking satu tim. */
+export interface DataBooking {
+  tim: TimApi
+  karya: Pick<Karya, 'karya_id' | 'judul' | 'peringkat'>[]
+  jadwal: JadwalPublik[]
+  topik: TopikKonsultasi[]
+}
+
+/** Sesi milik peserta (Sesi Saya). link_meeting null bila sesi dibatalkan. */
+export interface SesiSaya {
+  konsultasi_id: number
+  status: StatusKonsultasi
+  pertanyaan: string | null
+  dibuat_pada: string
+  dibatalkan_oleh: PembatalSesi
+  alasan_batal: string | null
+  tanggal: string
+  jam_mulai: string
+  jam_selesai: string
+  link_meeting: string | null
+  sudah_selesai: boolean
+  bisa_dibatalkan: boolean
+  tim: TimApi
+  topik: TopikKonsultasi
+  judul_karya: string | null
+}
+
+/** sudah_lewat: waktu mulai sudah lewat, jadwal tidak bisa dipesan lagi. */
+export type StatusJadwal = 'kosong' | 'dipesan' | 'sudah_lewat'
+
+/** Jadwal di halaman pemenang. Pemesan hanya berisi nama, topik, dan pertanyaan (tanpa email). */
+export interface JadwalTim {
+  slot_id: number
+  tanggal: string
+  jam_mulai: string
+  jam_selesai: string
+  link_meeting: string
+  status: StatusJadwal
+  /** true bila jadwal punya riwayat pemesanan (termasuk yang dibatalkan): jam tidak bisa diubah/dihapus. */
+  pernah_dipesan: boolean
+  pesanan: { konsultasi_id: number; nama_pemesan: string; nama_topik: string; pertanyaan: string | null } | null
+}
+
+/** Sesi booking di jadwal tim, untuk tab Sesi Booking pemenang. */
+export interface SesiTim {
+  konsultasi_id: number
+  status: StatusKonsultasi
+  pertanyaan: string | null
+  dibuat_pada: string
+  dibatalkan_oleh: PembatalSesi
+  alasan_batal: string | null
+  slot_id: number
+  tanggal: string
+  jam_mulai: string
+  jam_selesai: string
+  link_meeting: string
+  nama_pemesan: string
+  nama_topik: string
+  sudah_selesai: boolean
+  bisa_dibatalkan: boolean
 }
 
 /** Hasil aksi yang bisa gagal karena validasi. */

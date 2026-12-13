@@ -3,7 +3,7 @@
 Frontend awal KARSA: katalog karya juara BCC/BPC lengkap dengan analisis kemenangan, plus booking konsultasi terjadwal dengan tim juara.
 
 **Stack:** React 19 · Vite · TypeScript · Tailwind CSS v4 · react-router-dom v7
-**Data:** akun & login lewat API PHP + MySQL 8 (Docker). Fitur lain (karya, slot, booking, laporan) masih memakai data tiruan di React Context + localStorage.
+**Data:** API PHP + MySQL 8 (Docker) untuk login, katalog, detail karya, jadwal & booking konsultasi, Sesi Saya, Ruang Pemenang, dan kirim laporan. Dashboard Admin masih memakai data tiruan di React Context + localStorage.
 
 ## Menjalankan
 
@@ -16,7 +16,9 @@ npm run dev                    # http://localhost:5173, /api diteruskan ke http:
 npm run build
 ```
 
-- Database diisi otomatis dari `docs/erd/01_skema.sql` lalu `02_data.sql`, **hanya saat volume masih kosong**.
+- Database diisi otomatis dari `docs/erd/01_skema.sql`, `02_data.sql` (data uji fiktif), lalu `02b_katalog.sql`
+  (3 karya asli, timnya, dan akun pemenang Tim Yu Ai Ai), **hanya saat volume masih kosong**.
+  `02b_katalog.sql` juga mengubah 5 karya fiktif yang disetujui menjadi `dihapus`, jadi katalog hanya berisi karya asli.
   Untuk mengulang dari data awal: `docker compose down -v` lalu `docker compose up -d --build`.
 - phpMyAdmin: http://localhost:8081 (server `db`, user `karsa`, sandi `karsa_lokal`).
 - Port bentrok (misalnya XAMPP)? Salin `.env.example` menjadi `.env` dan ganti `DB_PORT`, `API_PORT`, atau `PMA_PORT`.
@@ -32,7 +34,10 @@ Dari `docs/erd/02_data.sql`, semua memakai kata sandi uji `karsa12345` (hanya un
 | Pemenang | raka@karsa.test (juga nadia, fajar, salsa, dimas, kirana, yoga, maya, bagas) |
 | Admin    | admin@karsa.test   |
 
-Di halaman **Masuk** ada tombol **Isi** untuk tiga akun di atas. Pendaftaran mandiri selalu berperan `user`.
+Akun pemenang Tim Yu Ai Ai (dari `02b_katalog.sql`): `lutfi.astranauts@karsa.test`, kata sandinya dari pemilik akun
+(bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang, dibuat admin.
+
+Pendaftaran mandiri selalu berperan `user`.
 Tombol "Kembalikan data awal" di footer hanya mereset data tiruan, tidak memengaruhi login.
 
 ## API (folder `api/`)
@@ -44,13 +49,32 @@ Tombol "Kembalikan data awal" di footer hanya mereset data tiruan, tidak memenga
 | `/auth/keluar.php` | POST | hapus session dan cookie |
 | `/auth/saya.php` | GET | `{"pengguna": {...} | null}` |
 | `/admin/cek.php` | GET | contoh endpoint khusus admin (401/403) |
+| `/katalog/daftar.php` | GET (publik) | karya `disetujui` + tim + lomba |
+| `/katalog/detail.php?id=` | GET (publik) | detail karya disetujui, nama anggota tim, ringkasan jadwal kosong (404 selain disetujui) |
+| `/katalog/jadwal.php?tim_id=` | GET (publik) | data halaman booking: tim, karyanya, jadwal kosong (tanpa link meeting), topik |
+| `/sesi/pesan.php` | POST user `{slot_id, topik_id, pertanyaan?}` | 201; 409 bila sudah dipesan (UNIQUE `slot_aktif`), sudah lewat, atau bentrok dengan sesi user sendiri |
+| `/sesi/saya.php` | GET user | semua sesi user + link meeting (hanya yang terjadwal) + status |
+| `/sesi/batal.php` | POST user `{konsultasi_id, alasan?}` | batalkan sesi sendiri yang belum dimulai; `dibatalkan_oleh = 'user'`, alasan boleh kosong |
+| `/laporan/kirim.php` | POST user `{karya_id, alasan}` | 201; 409 bila sudah pernah melapor karya yang sama |
+| `/pemenang/jadwal.php` | GET pemenang | tim + jadwal dengan status `kosong`/`dipesan`/`sudah_lewat` + pemesan (tanpa email) |
+| `/pemenang/jadwal_tambah.php` | POST pemenang | validasi jam, tanggal tidak lampau, tidak bentrok dengan jadwal tim |
+| `/pemenang/jadwal_ubah.php?id=` | PUT pemenang | hanya jadwal yang belum pernah dipesan |
+| `/pemenang/jadwal_hapus.php?id=` | DELETE pemenang | hanya jadwal yang belum pernah dipesan sama sekali |
+| `/pemenang/jadwal_link.php?id=` | PUT pemenang `{link_meeting}` | ganti link kapan saja |
+| `/pemenang/sesi.php` | GET pemenang | sesi booking tim: tanggal, jam, nama pemesan, topik, pertanyaan (tanpa email) |
+| `/pemenang/sesi_batal.php` | POST pemenang `{konsultasi_id, alasan}` | batalkan sesi di jadwal tim sendiri; alasan wajib (422 bila kosong), tampil ke pemesan di Sesi Saya |
+
+Setiap endpoint pemenang mengecek lewat `anggota_tim` bahwa jadwal/sesi yang diakses milik timnya (403 bila bukan).
+Booking yang dibatalkan tetap tersimpan; kolom `konsultasi.slot_aktif` (GENERATED, UNIQUE) menjamin satu slot hanya
+punya satu booking terjadwal, jadi pemesanan ulang membuat baris baru. `dibatalkan_oleh` ('user'/'pemenang') dan
+`alasan_batal` mencatat siapa yang membatalkan dan kenapa. Semua waktu memakai WIB.
 
 Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memakai prepared statement, dan hash kata sandi tidak pernah dikirim ke frontend.
 
 **Batasan saat ini:**
-- "Kelola akun pemenang" di Dashboard Admin masih memakai data tiruan. Akun yang dibuat di sana belum bisa login, dan menonaktifkan akun di sana tidak mengubah database.
-- Nama peserta dari database yang tidak ada di data tiruan tampil sebagai "Peserta #id" di halaman pemenang/admin.
-- Tim seorang pemenang (`timSaya`) masih dicari di data tiruan; `anggota_tim` tiruan sudah ditambah baris yang mengikuti `02_data.sql`.
+- Dashboard Admin (verifikasi karya, laporan, akun pemenang) masih memakai data tiruan: karya yang disetujui di sana tidak
+  masuk katalog, laporan yang dikirim lewat API belum terlihat di sana, dan akun pemenang yang dibuat di sana belum bisa login.
+- Tim tanpa slot belum menampilkan jadwal di halaman booking sampai pemenangnya membuka slot.
 
 ## Struktur
 
@@ -70,11 +94,11 @@ src/
 | Rute              | Akses     |
 |-------------------|-----------|
 | `/`               | publik — hero, manfaat, podium, katalog (hanya karya `disetujui`) |
-| `/karya/:id`      | publik — detail, unduh cuplikan, booking, lapor (khusus user) |
+| `/karya/:id`      | publik — detail, link pengumuman, booking, lapor (khusus user) |
 | `/booking/:timId` | user |
 | `/masuk`, `/daftar` | publik (daftar hanya untuk peran user) |
 | `/sesi-saya`      | user |
-| `/pemenang`       | pemenang — karya tim, unggah karya, kelola slot |
+| `/pemenang`       | pemenang — Atur Jadwal dan Sesi Booking |
 | `/admin`          | admin — verifikasi, laporan, akun pemenang |
 
 ## Menyambungkan fitur lain ke API

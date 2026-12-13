@@ -1,12 +1,14 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FotoTim } from '../components/ui/FotoTim'
 import { IkonCentang, IkonJam, IkonKembali, IkonVideo } from '../components/ui/Ikon'
 import { Kosong } from '../components/ui/Kosong'
 import { PesanGalat } from '../components/ui/Pesan'
-import { useKarsa } from '../context/karsa-context'
+import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
+import { apiKatalog, apiSesi, ApiError, pesanGalat } from '../lib/api'
+import { useMuat } from '../lib/useMuat'
 import { useToast } from '../context/toast-context'
-import { cx, formatTanggalPanjang, pecahTanggal, rentangJam, slotSudahLewat } from '../lib/format'
+import { cx, formatTanggalPanjang, labelTim, pecahTanggal, rentangJam } from '../lib/format'
 import { NotFoundPage } from './NotFoundPage'
 
 function Langkah({ no, judul, children }: { no: number; judul: string; children: ReactNode }) {
@@ -24,7 +26,6 @@ function Langkah({ no, judul, children }: { no: number; judul: string; children:
 
 export function BookingPage() {
   const { timId } = useParams()
-  const { db, cariTim, penggunaAktif, bookingSlot, bookingAktifSlot, cariTopik } = useKarsa()
   const { tampilkan } = useToast()
   const navigate = useNavigate()
 
@@ -32,42 +33,51 @@ export function BookingPage() {
   const [topikId, setTopikId] = useState<number | null>(null)
   const [pertanyaan, setPertanyaan] = useState('')
   const [galat, setGalat] = useState<string | null>(null)
+  const [mengirim, setMengirim] = useState(false)
 
-  const tim = cariTim(Number(timId))
+  const idTim = Number(timId)
+  // Hanya jadwal kosong (belum dipesan dan belum lewat), langsung dari database.
+  const data = useMuat(() => apiKatalog.jadwal(idTim), `booking:${timId}`)
 
-  const slot = useMemo(
-    () =>
-      db.slot_konsultasi
-        .filter((s) => s.tim_id === Number(timId) && !slotSudahLewat(s.tanggal, s.jam_mulai))
-        .sort((a, b) => (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai)),
-    [db.slot_konsultasi, timId],
-  )
+  if (data.memuat) return <Memuat teks="Memuat jadwal tim..." className="wadah py-24 text-center text-sm text-slate-600" />
+  if (data.galat?.status === 404 || data.galat?.status === 400 || !Number.isInteger(idTim)) {
+    return <NotFoundPage judul="Tim tidak ditemukan" pesan="Tim yang kamu cari tidak ada di KARSA." />
+  }
+  if (data.galat || !data.data) {
+    return (
+      <div className="wadah py-20">
+        <GagalMuat galat={data.galat ?? new ApiError(0, 'Data belum bisa dimuat.')} onCobaLagi={data.muatUlang} />
+      </div>
+    )
+  }
 
-  const karyaTim = db.karya.filter((k) => k.tim_id === Number(timId) && k.status === 'disetujui')
-
-  if (!tim) return <NotFoundPage judul="Tim tidak ditemukan" pesan="Tim yang kamu cari tidak ada di KARSA." />
-
-  const jumlahTersedia = slot.filter((s) => !bookingAktifSlot(s.slot_id)).length
+  const { tim, karya: karyaTim, jadwal: slot, topik } = data.data
+  // Bila jadwal yang dipilih ternyata baru dipesan orang lain, ia hilang dari daftar setelah dimuat ulang.
   const slotDipilih = slot.find((s) => s.slot_id === slotId)
+  const topikDipilih = topik.find((t) => t.topik_id === topikId)
 
-  const kirim = (e: FormEvent) => {
+  const kirim = async (e: FormEvent) => {
     e.preventDefault()
     setGalat(null)
-    if (!slotId) return setGalat('Pilih salah satu slot jadwal dulu.')
-    if (!topikId) return setGalat('Pilih topik konsultasi dulu.')
-    const hasil = bookingSlot({ slot_id: slotId, topik_id: topikId, pertanyaan })
-    if (!hasil.ok) {
-      setGalat(hasil.pesan)
-      if (bookingAktifSlot(slotId)) setSlotId(null)
-      return
+    if (!slotDipilih) return setGalat('Pilih salah satu slot jadwal dulu.')
+    if (!topikDipilih) return setGalat('Pilih topik konsultasi dulu.')
+    setMengirim(true)
+    try {
+      const k = await apiSesi.pesan({ slot_id: slotDipilih.slot_id, topik_id: topikDipilih.topik_id, pertanyaan })
+      tampilkan(`Booking berhasil! Sesi dengan ${labelTim(tim.nama_tim)} sudah terjadwal.`)
+      navigate('/sesi-saya', { state: { baru: k.konsultasi_id } })
+    } catch (err) {
+      setGalat(pesanGalat(err))
+      // 409: jadwal baru saja dipesan orang lain, sudah lewat, atau bentrok. Muat ulang daftar jadwal.
+      if (err instanceof ApiError && err.status === 409) data.muatUlang()
+    } finally {
+      setMengirim(false)
     }
-    tampilkan(`Booking berhasil! Sesi dengan Tim ${tim.nama_tim} sudah terjadwal.`)
-    navigate('/sesi-saya', { state: { baru: hasil.data.konsultasi_id } })
   }
 
   return (
     <div className="pola-titik">
-      <title>{`Booking Tim ${tim.nama_tim} | KARSA`}</title>
+      <title>{`Booking ${labelTim(tim.nama_tim)} | KARSA`}</title>
       <div className="wadah py-8 sm:py-12">
         <button onClick={() => navigate(-1)} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-600 hover:text-navy">
           <IkonKembali size={16} /> Kembali
@@ -81,7 +91,7 @@ export function BookingPage() {
               <div className="space-y-4 p-6">
                 <div>
                   <p className="text-sm font-semibold text-gold">Booking konsultasi</p>
-                  <h1 className="mt-1 text-2xl font-extrabold">Tim {tim.nama_tim}</h1>
+                  <h1 className="mt-1 text-2xl font-extrabold">{labelTim(tim.nama_tim)}</h1>
                   <p className="text-sm text-white/65">{tim.kampus}</p>
                 </div>
                 {karyaTim.length > 0 && (
@@ -103,32 +113,27 @@ export function BookingPage() {
           </aside>
 
           {/* Form */}
-          <form onSubmit={kirim} className="min-w-0 space-y-6">
+          <form onSubmit={(e) => void kirim(e)} className="min-w-0 space-y-6">
             <Langkah no={1} judul="Pilih jadwal">
               {slot.length === 0 ? (
                 <Kosong judul="Belum ada slot terbuka">Tim ini belum membuka jadwal konsultasi. Coba cek lagi beberapa hari ke depan.</Kosong>
               ) : (
                 <>
                   <p className="-mt-2 mb-4 text-sm text-slate-500">
-                    {jumlahTersedia} dari {slot.length} slot masih tersedia.
+                    {slot.length} slot masih tersedia.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {slot.map((s) => {
-                      const booking = bookingAktifSlot(s.slot_id)
-                      const milikSaya = booking?.pengguna_id === penggunaAktif?.pengguna_id
-                      const terisi = !!booking
                       const dipilih = slotId === s.slot_id
                       const t = pecahTanggal(s.tanggal)
                       return (
                         <label
                           key={s.slot_id}
                           className={cx(
-                            'pilihan relative flex items-center gap-4 rounded-2xl border-2 p-3.5 transition',
-                            terisi
-                              ? 'cursor-not-allowed border-dashed border-slate-200 bg-slate-50 opacity-70'
-                              : dipilih
-                                ? 'cursor-pointer border-navy bg-gold-100/50 shadow-[0_4px_0_0_var(--color-navy)]'
-                                : 'cursor-pointer border-slate-200 bg-white hover:border-navy/40',
+                            'pilihan relative flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-3.5 transition',
+                            dipilih
+                              ? 'border-navy bg-gold-100/50 shadow-[0_4px_0_0_var(--color-navy)]'
+                              : 'border-slate-200 bg-white hover:border-navy/40',
                           )}
                         >
                           <input
@@ -136,19 +141,11 @@ export function BookingPage() {
                             name="slot"
                             value={s.slot_id}
                             checked={dipilih}
-                            disabled={terisi}
                             onChange={() => setSlotId(s.slot_id)}
                             className="sr-only"
                           />
-                          <span
-                            className={cx(
-                              'flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl text-center ring-1',
-                              terisi ? 'ring-slate-200' : 'ring-navy/15',
-                            )}
-                          >
-                            <span className={cx('w-full py-0.5 text-[10px] font-bold uppercase', terisi ? 'bg-slate-300 text-white' : 'bg-navy text-gold')}>
-                              {t.hari}
-                            </span>
+                          <span className="flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-xl text-center ring-1 ring-navy/15">
+                            <span className="w-full bg-navy py-0.5 text-[10px] font-bold text-gold uppercase">{t.hari}</span>
                             <span className="font-display text-xl leading-7 font-extrabold text-navy">{t.tgl}</span>
                             <span className="pb-1 text-[10px] font-semibold text-slate-500 uppercase">{t.bulan}</span>
                           </span>
@@ -156,17 +153,12 @@ export function BookingPage() {
                             <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                               <IkonJam size={14} className="text-slate-500" /> {rentangJam(s.jam_mulai, s.jam_selesai)}
                             </span>
-                            <span className="mt-1 block text-xs text-slate-500">
-                              {terisi ? (milikSaya ? 'Sudah kamu booking' : 'Sudah dibooking peserta lain') : 'Tersedia'}
-                            </span>
+                            <span className="mt-1 block text-xs text-slate-500">Tersedia</span>
                           </span>
                           {dipilih && (
                             <span className="grid size-6 place-items-center rounded-full bg-navy text-gold">
                               <IkonCentang size={14} strokeWidth={3} />
                             </span>
-                          )}
-                          {terisi && (
-                            <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 uppercase">Penuh</span>
                           )}
                         </label>
                       )
@@ -178,7 +170,7 @@ export function BookingPage() {
 
             <Langkah no={2} judul="Pilih topik">
               <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Topik konsultasi">
-                {db.topik_konsultasi.map((t) => (
+                {topik.map((t) => (
                   <label
                     key={t.topik_id}
                     className={cx(
@@ -228,15 +220,15 @@ export function BookingPage() {
                       <span className="block font-semibold text-ink">{formatTanggalPanjang(slotDipilih.tanggal)}</span>
                       <span className="block text-xs text-slate-500">
                         {rentangJam(slotDipilih.jam_mulai, slotDipilih.jam_selesai)}
-                        {topikId && ` · ${cariTopik(topikId)?.nama_topik}`}
+                        {topikDipilih && ` · ${topikDipilih.nama_topik}`}
                       </span>
                     </span>
                   ) : (
                     <span className="text-slate-500">Belum ada jadwal dipilih</span>
                   )}
                 </div>
-                <button type="submit" disabled={slot.length === 0} className="btn btn-gold sm:px-8">
-                  Konfirmasi booking
+                <button type="submit" disabled={slot.length === 0 || mengirim} className="btn btn-gold sm:px-8">
+                  {mengirim ? 'Memproses...' : 'Konfirmasi booking'}
                 </button>
               </div>
             </div>

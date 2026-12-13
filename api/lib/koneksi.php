@@ -22,6 +22,8 @@ function db(): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    // NOW() dan DEFAULT CURRENT_TIMESTAMP memakai WIB, sama dengan tanggal/jam slot.
+    $pdo->prepare("SET time_zone = '+07:00'")->execute();
 
     return $pdo;
 }

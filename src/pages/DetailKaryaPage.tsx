@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Stabilo } from '../components/beranda/ArsipDekor'
 import { FotoTim } from '../components/ui/FotoTim'
-import { IkonBendera, IkonKembali, IkonTautan, IkonUnduh } from '../components/ui/Ikon'
+import { IkonBendera, IkonKembali, IkonTautan } from '../components/ui/Ikon'
 import { Modal } from '../components/ui/Modal'
 import { PesanGalat } from '../components/ui/Pesan'
 import { useKarsa } from '../context/karsa-context'
+import { apiKatalog, apiLaporan, ApiError, pesanGalat } from '../lib/api'
+import { useMuat } from '../lib/useMuat'
+import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
 import { useToast } from '../context/toast-context'
-import { unduhBlob } from '../lib/berkas'
-import { berkasCuplikan } from '../lib/dokumenKarya'
-import { cx, formatTanggalPanjang, rentangJam, slotSudahLewat } from '../lib/format'
+import { cx, formatTanggalPanjang, labelTim, rentangJam } from '../lib/format'
 import { NotFoundPage } from './NotFoundPage'
 import { NAMA_KATEGORI, type TingkatLomba } from '../types/karsa'
 import { LinkKatalog } from '../components/layout/LinkSection'
@@ -19,35 +20,36 @@ const TINGKAT: Record<TingkatLomba, string> = { kampus: 'Kampus', nasional: 'Nas
 
 export function DetailKaryaPage() {
   const { id } = useParams()
-  const { db, cariKarya, cariTim, cariLomba, penggunaAktif, laporkanKarya } = useKarsa()
+  const { penggunaAktif } = useKarsa()
   const { tampilkan } = useToast()
   const navigate = useNavigate()
   const [modalLapor, setModalLapor] = useState(false)
   const [alasan, setAlasan] = useState('')
   const [galat, setGalat] = useState<string | null>(null)
+  const [mengirim, setMengirim] = useState(false)
+  const [laporTerkirim, setLaporTerkirim] = useState(false)
 
-  const karya = cariKarya(Number(id))
-  const tim = karya ? cariTim(karya.tim_id) : undefined
-  const lomba = karya ? cariLomba(karya.lomba_id) : undefined
+  const idKarya = Number(id)
+  // Kunci memuat ikut status login, supaya tanda "sudah kamu laporkan" sesuai akun yang aktif.
+  const detail = useMuat(() => apiKatalog.detail(idKarya), `detail:${id}:${penggunaAktif?.pengguna_id ?? '-'}`)
 
-  // Publik hanya boleh melihat karya yang sudah disetujui
-  if (!karya || karya.status !== 'disetujui' || !tim || !lomba) {
+  if (detail.memuat) return <Memuat teks="Memuat karya..." className="wadah py-24 text-center text-sm text-slate-600" />
+  // Publik hanya bisa membuka karya yang sudah disetujui; selain itu API menjawab 404.
+  if (detail.galat?.status === 404 || detail.galat?.status === 400 || !Number.isInteger(idKarya)) {
     return <NotFoundPage judul="Karya tidak ditemukan" pesan="Karya ini mungkin belum diverifikasi, sudah dihapus, atau tautannya salah." />
   }
-
-  const slotTerbuka = db.slot_konsultasi
-    .filter(
-      (s) =>
-        s.tim_id === tim.tim_id &&
-        !slotSudahLewat(s.tanggal, s.jam_mulai) &&
-        !db.konsultasi.some((k) => k.slot_id === s.slot_id && k.status === 'terjadwal'),
+  if (detail.galat || !detail.data) {
+    return (
+      <div className="wadah py-20">
+        <GagalMuat galat={detail.galat ?? new ApiError(0, 'Data belum bisa dimuat.')} onCobaLagi={detail.muatUlang} />
+      </div>
     )
-    .sort((a, b) => (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai))
-  const slotTerdekat = slotTerbuka[0]
+  }
 
-  const sudahLapor =
-    penggunaAktif?.peran === 'user' &&
-    db.laporan.some((l) => l.karya_id === karya.karya_id && l.pengguna_id === penggunaAktif.pengguna_id)
+  const karya = detail.data
+  const { tim, lomba } = karya
+  const slotTerdekat = karya.jadwal_terdekat
+  const sudahLapor = karya.sudah_lapor || laporTerkirim
 
   const keBooking = () => {
     const tujuan = `/booking/${tim.tim_id}`
@@ -55,23 +57,26 @@ export function DetailKaryaPage() {
     else navigate('/masuk', { state: { dari: tujuan, perlu: 'user' } })
   }
 
-  const unduhCuplikan = () => {
-    const { blob, nama } = berkasCuplikan(karya, tim, lomba)
-    unduhBlob(blob, nama)
-    tampilkan(`Mengunduh ${nama}`, 'info')
-  }
-
-  const kirimLaporan = () => {
-    const hasil = laporkanKarya(karya.karya_id, alasan)
-    if (!hasil.ok) return setGalat(hasil.pesan)
-    setModalLapor(false)
-    setAlasan('')
-    tampilkan('Terima kasih, laporanmu sudah kami terima dan akan dicek admin.')
+  const kirimLaporan = async () => {
+    setGalat(null)
+    if (alasan.trim().length < 10) return setGalat('Ceritakan alasannya minimal 10 karakter, ya.')
+    setMengirim(true)
+    try {
+      await apiLaporan.kirim(karya.karya_id, alasan.trim())
+      setLaporTerkirim(true)
+      setModalLapor(false)
+      setAlasan('')
+      tampilkan('Terima kasih, laporanmu sudah kami terima dan akan dicek admin.')
+    } catch (e) {
+      // 409: akun ini sudah pernah melaporkan karya ini.
+      if (e instanceof ApiError && e.status === 409) setLaporTerkirim(true)
+      setGalat(pesanGalat(e))
+    } finally {
+      setMengirim(false)
+    }
   }
 
   const paragrafAnalisis = karya.analisis_kemenangan.split(/\n\s*\n/).filter(Boolean)
-
-  const adaBerkas = Boolean(karya.file_cuplikan || karya.link_pengumuman)
 
   return (
     // Satu lembar kertas bergrid seperti Beranda: tidak ada batas gelap-terang di bawah Navbar.
@@ -105,7 +110,7 @@ export function DetailKaryaPage() {
             </p>
             <h1 className="mt-3 text-3xl leading-tight font-extrabold text-navy sm:text-4xl lg:text-[2.75rem]">{karya.judul}</h1>
             <p className="mt-4 text-slate-600">
-              oleh <strong className="font-semibold text-navy">Tim {tim.nama_tim}</strong> · {tim.kampus}
+              oleh <strong className="font-semibold text-navy">{labelTim(tim.nama_tim)}</strong> · {tim.kampus}
             </p>
 
             <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 text-sm">
@@ -151,44 +156,31 @@ export function DetailKaryaPage() {
               ))}
             </div>
             <p className="mt-4 text-sm text-slate-600">
-              Tim {tim.nama_tim}, {tim.kampus}
+              {labelTim(tim.nama_tim)}, {tim.kampus}
             </p>
           </section>
 
-          {/* Berkas pendukung: indeks arsip baris demi baris, hanya bila ada */}
-          {adaBerkas && (
+          {/* Berkas pendukung: tautan pengumuman resmi, hanya bila ada */}
+          {karya.link_pengumuman && (
             <section aria-labelledby="judul-berkas" className="mt-12 border-t border-slate-200 pt-10">
               <h2 id="judul-berkas" className="text-xl font-bold text-navy sm:text-2xl">
                 Berkas karya
               </h2>
               <ul className="mt-4 border-t border-slate-200">
-                {karya.file_cuplikan && (
-                  <li className="flex flex-col gap-3 border-b border-slate-200 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-navy">Cuplikan karya</p>
-                      <p className="truncate font-mono text-xs text-slate-600">{karya.file_cuplikan}</p>
-                    </div>
-                    <button onClick={unduhCuplikan} className="btn btn-sm btn-navy shrink-0 self-start sm:self-auto">
-                      <IkonUnduh size={16} /> Unduh
-                    </button>
-                  </li>
-                )}
-                {karya.link_pengumuman && (
-                  <li className="flex flex-col gap-3 border-b border-slate-200 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-navy">Pengumuman resmi</p>
-                      <p className="truncate text-xs text-slate-600">{karya.link_pengumuman}</p>
-                    </div>
-                    <a
-                      href={karya.link_pengumuman}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-sm btn-outline shrink-0 self-start sm:self-auto"
-                    >
-                      <IkonTautan size={16} /> Lihat
-                    </a>
-                  </li>
-                )}
+                <li className="flex flex-col gap-3 border-b border-slate-200 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-navy">Pengumuman resmi</p>
+                    <p className="truncate text-xs text-slate-600">{karya.link_pengumuman}</p>
+                  </div>
+                  <a
+                    href={karya.link_pengumuman}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-sm btn-outline shrink-0 self-start sm:self-auto"
+                  >
+                    <IkonTautan size={16} /> Lihat
+                  </a>
+                </li>
               </ul>
             </section>
           )}
@@ -221,10 +213,15 @@ export function DetailKaryaPage() {
             <div className="flex items-center gap-3">
               <FotoTim tim={tim} className="size-14 shrink-0 rounded-md" />
               <div className="min-w-0">
-                <p className="truncate font-display text-lg font-bold text-navy">Tim {tim.nama_tim}</p>
+                <p className="truncate font-display text-lg font-bold text-navy">{labelTim(tim.nama_tim)}</p>
                 <p className="truncate text-sm text-slate-600">{tim.kampus}</p>
               </div>
             </div>
+            {karya.anggota.length > 0 && (
+              <p className="mt-3 text-sm text-slate-600">
+                <span className="font-semibold text-navy">Anggota:</span> {karya.anggota.join(', ')}
+              </p>
+            )}
 
             <div className="mt-5 border-t border-slate-200 pt-5">
               <p className="text-sm text-slate-600">
@@ -232,7 +229,7 @@ export function DetailKaryaPage() {
               </p>
               {slotTerdekat ? (
                 <p className="mt-4 text-sm">
-                  <span className="block font-semibold text-navy">{slotTerbuka.length} slot tersedia</span>
+                  <span className="block font-semibold text-navy">{karya.jumlah_jadwal_kosong} slot tersedia</span>
                   <span className="block text-slate-600">
                     Terdekat: {formatTanggalPanjang(slotTerdekat.tanggal)}, {rentangJam(slotTerdekat.jam_mulai, slotTerdekat.jam_selesai)}
                   </span>
@@ -266,7 +263,7 @@ export function DetailKaryaPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            kirimLaporan()
+            void kirimLaporan()
           }}
           className="space-y-4"
         >
@@ -277,22 +274,22 @@ export function DetailKaryaPage() {
             <textarea
               id="alasan-lapor"
               rows={5}
-              maxLength={500}
+              maxLength={255}
               value={alasan}
               onChange={(e) => setAlasan(e.target.value)}
               placeholder="Contoh: isi karya ini sama persis dengan proposal yang dipublikasikan tim lain di lomba X tahun 2023."
               className="input resize-none"
               required
             />
-            <p className="hint text-right">{alasan.length}/500</p>
+            <p className="hint text-right">{alasan.length}/255</p>
           </div>
           <PesanGalat pesan={galat} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setModalLapor(false)} className="btn btn-outline">
               Batal
             </button>
-            <button type="submit" className="btn btn-danger">
-              Kirim laporan
+            <button type="submit" disabled={mengirim} className="btn btn-danger">
+              {mengirim ? 'Mengirim...' : 'Kirim laporan'}
             </button>
           </div>
         </form>

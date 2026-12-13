@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/koneksi.php';
 
+// Semua jadwal KARSA dalam WIB. Container berjalan di UTC, jadi zona waktu PHP diset di sini
+// (dan zona waktu session MySQL di koneksi.php) supaya cek "sudah lewat" tidak meleset 7 jam.
+date_default_timezone_set('Asia/Jakarta');
+
 /*
  * Dipanggil di awal setiap endpoint: menyalakan session, memasang header JSON,
  * dan menyediakan fungsi bantu untuk membaca request dan membalas response.

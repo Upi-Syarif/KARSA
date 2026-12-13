@@ -7,11 +7,14 @@ import { KaryaCard } from '../components/karya/KaryaCard'
 import { IkonCari, IkonSilang } from '../components/ui/Ikon'
 import { Kosong } from '../components/ui/Kosong'
 import { useKarsa } from '../context/karsa-context'
+import { apiKatalog } from '../lib/api'
+import { useMuat } from '../lib/useMuat'
+import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
 import { FOTO_HERO } from '../data/mockData'
 import { LinkKatalog } from '../components/layout/LinkSection'
 import { cx } from '../lib/format'
 import { gulirKeSection, ID_KATALOG, sectionDiminta } from '../lib/sectionBeranda'
-import { KATEGORI_LOMBA, NAMA_KATEGORI, type KategoriLomba, type Karya, type Peringkat } from '../types/karsa'
+import { KATEGORI_LOMBA, NAMA_KATEGORI, type KaryaKatalog, type KategoriLomba, type Peringkat } from '../types/karsa'
 
 /**
  * Sambungan foto Hero yang mulus (sama di semua ukuran layar, semuanya persentase).
@@ -40,7 +43,9 @@ const normalisasi = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g
 const rankPeringkat: Record<Peringkat, number> = { 'Juara 1': 0, 'Juara 2': 1, 'Juara 3': 2, 'Best Finalist': 3, Harapan: 4 }
 
 export function BerandaPage() {
-  const { db, penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useKarsa()
+  // Katalog dari API: hanya karya berstatus 'disetujui'.
+  const katalog = useMuat(apiKatalog.daftar, 'katalog')
 
   // Datang dari halaman lain lewat LinkSection (menu Navbar, tombol Katalog): lompat instan ke section itu
   // (setelah ScrollRestoration membawa ke atas).
@@ -52,12 +57,13 @@ export function BerandaPage() {
     if (jenisNavigasi !== 'POP' && tujuan) gulirKeSection(tujuan, 'instant')
   }, [lokasi.key, lokasi.state, jenisNavigasi])
 
-  const karyaTampil = useMemo(() => {
-    const tahun = (k: Karya) => db.lomba.find((l) => l.lomba_id === k.lomba_id)?.tahun ?? 0
-    return db.karya
-      .filter((k) => k.status === 'disetujui')
-      .sort((a, b) => tahun(b) - tahun(a) || rankPeringkat[a.peringkat] - rankPeringkat[b.peringkat] || b.karya_id - a.karya_id)
-  }, [db.karya, db.lomba])
+  const karyaTampil = useMemo(
+    () =>
+      [...(katalog.data ?? [])].sort(
+        (a, b) => b.lomba.tahun - a.lomba.tahun || rankPeringkat[a.peringkat] - rankPeringkat[b.peringkat] || b.karya_id - a.karya_id,
+      ),
+    [katalog.data],
+  )
 
   // Katalog: filter kategori (Semua / BPC / BCC) + pencarian teks, keduanya bekerja bersamaan.
   const [filter, setFilter] = useState<FilterKategori>('Semua')
@@ -70,16 +76,14 @@ export function BerandaPage() {
     inputCari.current?.blur()
     hasilKatalog.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  const lombaKarya = (k: Karya) => db.lomba.find((l) => l.lomba_id === k.lomba_id)
-  const timKarya = (k: Karya) => db.tim.find((t) => t.tim_id === k.tim_id)
   const kataKunci = normalisasi(cari).split(/\s+/).filter(Boolean)
   // Cocok bila SETIAP kata ditemukan di judul, nama lomba, nama tim, atau kampus.
-  const cocokCari = (k: Karya) => {
+  const cocokCari = (k: KaryaKatalog) => {
     if (kataKunci.length === 0) return true
-    const teks = normalisasi([k.judul, lombaKarya(k)?.nama_lomba, timKarya(k)?.nama_tim, timKarya(k)?.kampus].join(' '))
+    const teks = normalisasi([k.judul, k.lomba.nama_lomba, k.tim.nama_tim, k.tim.kampus].join(' '))
     return kataKunci.every((kata) => teks.includes(kata))
   }
-  const cocokFilter = (k: Karya, f: FilterKategori) => f === 'Semua' || lombaKarya(k)?.kategori === f
+  const cocokFilter = (k: KaryaKatalog, f: FilterKategori) => f === 'Semua' || k.lomba.kategori === f
   const karyaKatalog = karyaTampil.filter((k) => cocokFilter(k, filter) && cocokCari(k))
   const jumlahPer = (f: FilterKategori) => karyaTampil.filter((k) => cocokFilter(k, f) && cocokCari(k)).length
   const sedangMencari = kataKunci.length > 0
@@ -264,7 +268,11 @@ export function BerandaPage() {
               </p>
             </div>
 
-            {karyaTampil.length === 0 ? (
+            {katalog.memuat ? (
+              <Memuat teks="Memuat katalog karya..." />
+            ) : katalog.galat ? (
+              <GagalMuat galat={katalog.galat} onCobaLagi={katalog.muatUlang} />
+            ) : karyaTampil.length === 0 ? (
               <Kosong judul="Katalog masih kosong">Karya yang sudah diverifikasi admin akan muncul di sini.</Kosong>
             ) : karyaKatalog.length === 0 && sedangMencari ? (
               <Kosong

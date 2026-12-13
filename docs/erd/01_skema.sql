@@ -71,7 +71,7 @@ CREATE TABLE anggota_tim (
 CREATE TABLE karya (
   karya_id            INT          NOT NULL AUTO_INCREMENT,
   judul               VARCHAR(200) NOT NULL,
-  peringkat           VARCHAR(10)  NOT NULL,
+  peringkat           VARCHAR(15)  NOT NULL,
   ringkasan           TEXT         NOT NULL,
   analisis_kemenangan TEXT         NOT NULL,
   file_bukti          VARCHAR(255) NOT NULL,
@@ -87,7 +87,7 @@ CREATE TABLE karya (
   diunggah_pada       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   diverifikasi_pada   DATETIME     NULL,
   PRIMARY KEY (karya_id),
-  CONSTRAINT chk_karya_peringkat CHECK (peringkat IN ('Juara 1', 'Juara 2', 'Juara 3', 'Harapan')),
+  CONSTRAINT chk_karya_peringkat CHECK (peringkat IN ('Juara 1', 'Juara 2', 'Juara 3', 'Best Finalist', 'Harapan')),
   CONSTRAINT chk_karya_izin      CHECK (izin_publikasi = 1),
   CONSTRAINT chk_karya_status    CHECK (status IN ('menunggu', 'disetujui', 'ditolak', 'dihapus')),
   CONSTRAINT chk_karya_alasan    CHECK (status <> 'ditolak' OR alasan_penolakan IS NOT NULL),
@@ -121,7 +121,9 @@ CREATE TABLE slot (
     ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
--- 8. konsultasi (booking; FK slot_id UNIQUE NOT NULL = satu slot paling banyak satu booking)
+-- 8. konsultasi (booking). Satu slot paling banyak satu booking AKTIF (status 'terjadwal'),
+--    ditegakkan lewat kolom bantu slot_aktif. Booking yang dibatalkan tetap tersimpan sebagai riwayat,
+--    dan slot itu bisa dipesan ulang dengan baris baru.
 CREATE TABLE konsultasi (
   konsultasi_id INT         NOT NULL AUTO_INCREMENT,
   pertanyaan    TEXT        NULL,
@@ -130,9 +132,22 @@ CREATE TABLE konsultasi (
   pengguna_id   INT         NOT NULL,
   slot_id       INT         NOT NULL,
   topik_id      INT         NOT NULL,
+  -- Siapa yang membatalkan ('user' atau 'pemenang'); NULL selama sesi belum dibatalkan.
+  dibatalkan_oleh VARCHAR(10) NULL,
+  -- Alasan pembatalan: wajib bila dibatalkan pemenang, boleh kosong bila dibatalkan user.
+  alasan_batal  TEXT        NULL,
+  -- Berisi slot_id selama booking terjadwal, NULL setelah dibatalkan. UNIQUE mengabaikan NULL,
+  -- jadi banyak baris dibatalkan boleh merujuk slot yang sama, tapi hanya satu yang terjadwal.
+  slot_aktif    INT GENERATED ALWAYS AS (IF(status = 'terjadwal', slot_id, NULL)) VIRTUAL,
   PRIMARY KEY (konsultasi_id),
-  UNIQUE KEY uq_konsultasi_slot (slot_id),
+  UNIQUE KEY uq_konsultasi_slot_aktif (slot_aktif),
+  KEY idx_konsultasi_slot (slot_id),
   CONSTRAINT chk_konsultasi_status CHECK (status IN ('terjadwal', 'dibatalkan')),
+  CONSTRAINT chk_konsultasi_pembatal CHECK (dibatalkan_oleh IS NULL OR dibatalkan_oleh IN ('user', 'pemenang')),
+  -- Sesi yang masih terjadwal tidak boleh punya pembatal. (Kebalikannya tidak dipaksa: baris dibatalkan
+  -- di 02_data.sql dibuat sebelum kolom ini ada, jadi pembatalnya NULL.)
+  CONSTRAINT chk_konsultasi_pembatal_status CHECK (dibatalkan_oleh IS NULL OR status = 'dibatalkan'),
+  CONSTRAINT chk_konsultasi_alasan_pemenang CHECK (dibatalkan_oleh IS NULL OR dibatalkan_oleh <> 'pemenang' OR alasan_batal IS NOT NULL),
   CONSTRAINT fk_konsultasi_pengguna
     FOREIGN KEY (pengguna_id) REFERENCES pengguna (pengguna_id)
     ON DELETE RESTRICT ON UPDATE CASCADE,

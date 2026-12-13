@@ -72,6 +72,14 @@ export function inisial(nama: string): string {
     .join('')
 }
 
+/**
+ * "Tim Yu Ai Ai". Nama tim yang sudah diawali "Tim" (data contoh 02_data.sql, misalnya "Tim Aksara")
+ * tidak diberi awalan lagi supaya tidak tertulis "Tim Tim Aksara".
+ */
+export function labelTim(nama: string): string {
+  return /^tim\s/i.test(nama) ? nama : `Tim ${nama}`
+}
+
 export function cx(...kelas: Array<string | false | null | undefined>): string {
   return kelas.filter(Boolean).join(' ')
 }

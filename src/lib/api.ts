@@ -1,4 +1,13 @@
-import type { PenggunaSesi } from '../types/karsa'
+import type {
+  DataBooking,
+  JadwalTim,
+  KaryaDetail,
+  KaryaKatalog,
+  PenggunaSesi,
+  SesiSaya,
+  SesiTim,
+  TimApi,
+} from '../types/karsa'
 
 /**
  * Pemanggil API PHP. Saat development, Vite meneruskan /api/* ke http://localhost:8080
@@ -21,7 +30,9 @@ export class ApiError extends Error {
 
 const isObjek = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null
 
-async function panggil<T>(jalur: string, opsi: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<T> {
+type Metode = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+async function panggil<T>(jalur: string, opsi: { method?: Metode; body?: unknown } = {}): Promise<T> {
   const adaBody = opsi.body !== undefined
   let res: Response
   try {
@@ -69,3 +80,67 @@ export const apiAuth = {
 
   keluar: () => panggil<{ pesan: string }>('/auth/keluar.php', { method: 'POST' }).then(() => undefined),
 }
+
+/** Data publik: katalog, detail karya, dan jadwal kosong sebuah tim. */
+export const apiKatalog = {
+  daftar: () => panggil<{ karya: KaryaKatalog[] }>('/katalog/daftar.php').then((d) => d.karya),
+  detail: (id: number) => panggil<{ karya: KaryaDetail }>(`/katalog/detail.php?id=${id}`).then((d) => d.karya),
+  jadwal: (timId: number) => panggil<DataBooking>(`/katalog/jadwal.php?tim_id=${timId}`),
+}
+
+export interface InputPesan {
+  slot_id: number
+  topik_id: number
+  pertanyaan: string
+}
+
+/** Peserta (user): memesan jadwal dan Sesi Saya. */
+export const apiSesi = {
+  saya: () => panggil<{ sesi: SesiSaya[] }>('/sesi/saya.php').then((d) => d.sesi),
+  pesan: (input: InputPesan) =>
+    panggil<{ konsultasi: { konsultasi_id: number } }>('/sesi/pesan.php', { method: 'POST', body: input }).then(
+      (d) => d.konsultasi,
+    ),
+  /** Alasan boleh kosong untuk pembatalan oleh peserta. */
+  batal: (konsultasi_id: number, alasan = '') =>
+    panggil<{ pesan: string }>('/sesi/batal.php', { method: 'POST', body: { konsultasi_id, alasan } }).then(() => undefined),
+}
+
+export const apiLaporan = {
+  kirim: (karya_id: number, alasan: string) =>
+    panggil<{ pesan: string }>('/laporan/kirim.php', { method: 'POST', body: { karya_id, alasan } }).then(() => undefined),
+}
+
+export interface InputJadwal {
+  tanggal: string
+  jam_mulai: string
+  jam_selesai: string
+  link_meeting: string
+}
+
+/** Pemenang: jadwal dan sesi booking timnya sendiri. */
+export const apiPemenang = {
+  jadwal: () => panggil<{ tim: TimApi; jadwal: JadwalTim[] }>('/pemenang/jadwal.php'),
+  tambah: (input: InputJadwal) =>
+    panggil<{ jadwal: JadwalTim }>('/pemenang/jadwal_tambah.php', { method: 'POST', body: input }).then((d) => d.jadwal),
+  ubah: (slotId: number, input: InputJadwal) =>
+    panggil<{ jadwal: JadwalTim }>(`/pemenang/jadwal_ubah.php?id=${slotId}`, { method: 'PUT', body: input }).then(
+      (d) => d.jadwal,
+    ),
+  hapus: (slotId: number) =>
+    panggil<{ pesan: string }>(`/pemenang/jadwal_hapus.php?id=${slotId}`, { method: 'DELETE' }).then(() => undefined),
+  gantiLink: (slotId: number, link_meeting: string) =>
+    panggil<{ jadwal: JadwalTim }>(`/pemenang/jadwal_link.php?id=${slotId}`, {
+      method: 'PUT',
+      body: { link_meeting },
+    }).then((d) => d.jadwal),
+  sesi: () => panggil<{ sesi: SesiTim[] }>('/pemenang/sesi.php').then((d) => d.sesi),
+  /** Alasan wajib: ditampilkan ke pemesan di Sesi Saya. */
+  batalkanSesi: (konsultasi_id: number, alasan: string) =>
+    panggil<{ pesan: string }>('/pemenang/sesi_batal.php', { method: 'POST', body: { konsultasi_id, alasan } }).then(
+      () => undefined,
+    ),
+}
+
+/** Pesan galat yang aman ditampilkan, dari apa pun yang dilempar. */
+export const pesanGalat = (e: unknown) => (e instanceof ApiError ? e.message : 'Terjadi kesalahan. Coba lagi.')

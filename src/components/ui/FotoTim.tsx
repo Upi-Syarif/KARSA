@@ -9,7 +9,8 @@ export function FotoTim({
   besar,
   prioritas,
 }: {
-  tim: Tim
+  /** Tim dari data tiruan atau dari API (foto_url API bisa null). */
+  tim: Pick<Tim, 'nama_tim' | 'kampus'> & { foto_url: string | null }
   className?: string
   besar?: boolean
   /** true untuk foto utama di atas lipatan: dimuat segera dengan prioritas tinggi (R-40). */

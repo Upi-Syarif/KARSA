@@ -14,9 +14,11 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASS:-root_lokal}
     volumes:
       - db_data:/var/lib/mysql
-      # Dijalankan sekali saat volume masih kosong, berurutan sesuai nama: 01 lalu 02.
+      # Dijalankan sekali saat volume masih kosong, berurutan sesuai nama: 01, 02, lalu 02b
+      # ("02_" diurutkan sebelum "02b" karena "_" < "b").
       - ./docs/erd/01_skema.sql:/docker-entrypoint-initdb.d/01_skema.sql:ro
       - ./docs/erd/02_data.sql:/docker-entrypoint-initdb.d/02_data.sql:ro
+      - ./docs/erd/02b_katalog.sql:/docker-entrypoint-initdb.d/02b_katalog.sql:ro
     ports:
       - "${DB_PORT:-3306}:3306"
     healthcheck:
