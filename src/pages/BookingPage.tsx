@@ -75,7 +75,7 @@ export function BookingPage() {
 
         <div className="mt-5 grid gap-8 lg:grid-cols-[320px_1fr] lg:gap-10">
           {/* Info tim */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+          <aside className="lg:self-start">
             <div className="overflow-hidden rounded-3xl bg-navy text-white">
               <FotoTim tim={tim} besar className="aspect-[16/10] w-full" />
               <div className="space-y-4 p-6">
@@ -98,11 +98,6 @@ export function BookingPage() {
                     </ul>
                   </div>
                 )}
-                <ul className="space-y-2 border-t border-white/10 pt-4 text-xs text-white/70">
-                  <li className="flex gap-2"><IkonCentang size={14} className="mt-0.5 shrink-0 text-gold" /> Langsung terkonfirmasi setelah booking</li>
-                  <li className="flex gap-2"><IkonCentang size={14} className="mt-0.5 shrink-0 text-gold" /> Link meeting muncul di halaman Sesi Saya</li>
-                  <li className="flex gap-2"><IkonCentang size={14} className="mt-0.5 shrink-0 text-gold" /> Bisa dibatalkan kalau berhalangan</li>
-                </ul>
               </div>
             </div>
           </aside>

@@ -33,7 +33,7 @@ export function KartuContohKarya() {
           />
         </div>
         <figcaption className="space-y-2.5 px-1 pt-4 pb-1">
-          <span className="inline-block rounded-[4px] bg-gold px-2.5 py-1 text-xs font-bold text-navy">{CONTOH.badge}</span>
+          <p className="font-mono text-xs font-semibold tracking-wider text-navy/70 uppercase">{CONTOH.badge}</p>
           <p className="font-display text-lg leading-snug font-bold text-navy">{CONTOH.judul}</p>
           <p className="text-xs text-slate-600">{CONTOH.subjudul}</p>
           <div className="border-t border-dashed border-garis pt-2.5">
