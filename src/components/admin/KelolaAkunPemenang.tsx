@@ -53,12 +53,13 @@ export function KelolaAkunPemenang() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[400px_1fr]">
-      <div className="space-y-4 self-start lg:sticky lg:top-24">
-        <form onSubmit={kirim} className="kartu space-y-4 p-5 sm:p-6" noValidate>
+    // Isi lembar kerja: form di kiri, daftar akun berupa baris di kanan (bertumpuk di HP).
+    <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:divide-x lg:divide-navy/10">
+      <div className="border-b border-navy/10 px-4 py-6 sm:px-6 lg:border-b-0">
+        <form onSubmit={kirim} className="space-y-4" noValidate>
           <div>
-            <h3 className="text-lg font-bold text-navy">Buat akun pemenang</h3>
-            <p className="text-sm text-slate-500">Akun pemenang hanya bisa dibuat admin, lalu ditautkan ke timnya.</p>
+            <h2 className="font-semibold text-navy">Buat akun pemenang</h2>
+            <p className="mt-0.5 text-sm text-slate-600">Satu akun per tim, dibuat admin lalu ditautkan ke timnya.</p>
           </div>
           <div>
             <label htmlFor="ap-nama" className="label">Nama perwakilan tim</label>
@@ -72,15 +73,20 @@ export function KelolaAkunPemenang() {
             <label htmlFor="ap-sandi" className="label">Kata sandi awal</label>
             <div className="flex gap-2">
               <input id="ap-sandi" value={f.sandi} onChange={(e) => setF({ ...f, sandi: e.target.value })} className="input font-mono" />
-              <button type="button" onClick={() => setF({ ...f, sandi: sandiAcak() })} className="btn btn-sm btn-outline shrink-0">
+              <button
+                type="button"
+                onClick={() => setF({ ...f, sandi: sandiAcak() })}
+                className="min-h-11 shrink-0 rounded border border-navy/20 px-3 text-xs font-medium text-slate-700 hover:bg-kertas"
+              >
                 Acak
               </button>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-paper p-4">
+          <fieldset className="rounded border border-navy/10 bg-kertas p-4">
+            <legend className="sr-only">Tautkan ke tim</legend>
             <span className="label">Tautkan ke tim</span>
-            <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200">
+            <div className="mb-3 grid grid-cols-2 gap-1 rounded bg-white p-1 ring-1 ring-navy/15">
               {(
                 [
                   ['ada', 'Tim yang sudah ada'],
@@ -92,7 +98,7 @@ export function KelolaAkunPemenang() {
                   type="button"
                   onClick={() => setF({ ...f, modeTim: m })}
                   aria-pressed={f.modeTim === m}
-                  className={cx('min-h-11 rounded-lg py-2 text-xs font-semibold sm:min-h-9', f.modeTim === m ? 'bg-navy text-white' : 'text-slate-600')}
+                  className={cx('min-h-11 rounded py-2 text-xs font-medium sm:min-h-9', f.modeTim === m ? 'bg-navy text-white' : 'text-slate-600 hover:text-navy')}
                 >
                   {label}
                 </button>
@@ -119,30 +125,30 @@ export function KelolaAkunPemenang() {
                 </div>
                 <div>
                   <label htmlFor="ap-foto" className="label">
-                    URL foto tim <span className="font-normal text-slate-500">(opsional)</span>
+                    URL foto tim <span className="font-normal text-slate-600">(opsional)</span>
                   </label>
                   <input id="ap-foto" type="url" value={f.foto_url} onChange={(e) => setF({ ...f, foto_url: e.target.value })} className="input" placeholder="https://..." />
                   <p className="hint">Kosongkan untuk memakai foto bawaan.</p>
                 </div>
               </div>
             )}
-          </div>
+          </fieldset>
           <PesanGalat pesan={galat} />
-          <button type="submit" className="btn btn-navy w-full">
+          <button type="submit" className="flex min-h-11 w-full items-center justify-center gap-2 rounded bg-navy px-4 text-sm font-medium text-white hover:bg-navy/90">
             <IkonTambah size={16} /> Buat akun
           </button>
         </form>
 
         {dibuat && (
-          <div className="animate-naik rounded-2xl border-2 border-gold bg-gold-100/60 p-5 text-sm">
-            <p className="flex items-center gap-2 font-bold text-navy">
+          <div className="animate-naik mt-5 rounded border border-t-2 border-navy/15 border-t-gold bg-kertas p-4 text-sm">
+            <p className="flex items-center gap-2 font-semibold text-navy">
               <IkonCentang size={16} /> Akun siap diserahkan ke tim {dibuat.tim}
             </p>
             <dl className="mt-3 space-y-1 font-mono text-xs">
-              <div className="flex gap-2"><dt className="w-16 text-slate-500">Email</dt><dd className="break-all text-ink">{dibuat.akun.email}</dd></div>
-              <div className="flex gap-2"><dt className="w-16 text-slate-500">Sandi</dt><dd className="text-ink">{dibuat.sandi}</dd></div>
+              <div className="flex gap-2"><dt className="w-16 text-slate-600">Email</dt><dd className="break-all text-ink">{dibuat.akun.email}</dd></div>
+              <div className="flex gap-2"><dt className="w-16 text-slate-600">Sandi</dt><dd className="text-ink">{dibuat.sandi}</dd></div>
             </dl>
-            <button onClick={() => setDibuat(null)} className="mt-3 text-xs font-semibold text-navy underline underline-offset-4">
+            <button onClick={() => setDibuat(null)} className="mt-3 min-h-11 text-xs font-medium text-navy underline underline-offset-4">
               Tutup
             </button>
           </div>
@@ -150,75 +156,51 @@ export function KelolaAkunPemenang() {
       </div>
 
       <div className="min-w-0">
-        <h3 className="mb-4 flex items-baseline gap-2 text-lg font-bold text-navy">
-          Akun pemenang <span className="text-sm font-medium text-slate-500">{akunPemenang.length}</span>
-        </h3>
-
-        {/* Tabel (desktop) */}
-        <div className="kartu hidden overflow-x-auto md:block">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-paper text-xs tracking-wider text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Nama & email</th>
-                <th className="px-4 py-3 font-semibold">Tim</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {akunPemenang.map(({ p, tim }) => (
-                <tr key={p.pengguna_id} className={cx(p.status_akun === 'nonaktif' && 'bg-slate-50 text-slate-500')}>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-ink">{p.nama}</p>
-                    <p className="text-xs text-slate-500">{p.email}</p>
-                  </td>
-                  <td className="px-4 py-3">
-                    {tim ? (
-                      <div className="flex items-center gap-2.5">
-                        <FotoTim tim={tim} className="size-8 rounded-lg" />
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{tim.nama_tim}</p>
-                          <p className="truncate text-xs text-slate-500">{tim.kampus}</p>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-red-600">Belum ditautkan</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusAkun aktif={p.status_akun === 'aktif'} />
-                    <p className="mt-1 text-[11px] text-slate-500">Sejak {formatWaktuSingkat(p.dibuat_pada)}</p>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => toggle(p)} className="btn btn-sm btn-outline">
-                      {p.status_akun === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Kartu (HP) */}
-        <ul className="space-y-3 md:hidden">
-          {akunPemenang.map(({ p, tim }) => (
-            <li key={p.pengguna_id} className={cx('kartu p-4', p.status_akun === 'nonaktif' && 'bg-slate-50')}>
-              <div className="flex items-start justify-between gap-3">
+        <h2 className="flex items-baseline gap-2 border-b border-navy/10 px-4 py-4 font-semibold text-navy sm:px-6">
+          Akun pemenang <span className="text-sm font-normal text-slate-600">{akunPemenang.length}</span>
+        </h2>
+        <ul className="divide-y divide-navy/10">
+          {akunPemenang.map(({ p, tim }) => {
+            const aktif = p.status_akun === 'aktif'
+            return (
+              <li
+                key={p.pengguna_id}
+                className={cx(
+                  'grid gap-3 px-4 py-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-6',
+                  !aktif && 'bg-slate-50',
+                )}
+              >
                 <div className="min-w-0">
-                  <p className="font-semibold text-ink">{p.nama}</p>
-                  <p className="truncate text-xs text-slate-500">{p.email}</p>
+                  <p className={cx('truncate font-medium', aktif ? 'text-ink' : 'text-slate-600')}>{p.nama}</p>
+                  <p className="truncate text-xs text-slate-600">{p.email}</p>
                 </div>
-                <StatusAkun aktif={p.status_akun === 'aktif'} />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                <p className="min-w-0 truncate text-sm text-slate-600">{tim ? `Tim ${tim.nama_tim}` : 'Belum ditautkan'}</p>
-                <button onClick={() => toggle(p)} className="btn btn-sm btn-outline shrink-0">
-                  {p.status_akun === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-              </div>
-            </li>
-          ))}
+                {tim ? (
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FotoTim tim={tim} className="size-8 shrink-0 rounded" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm text-ink">{tim.nama_tim}</p>
+                      <p className="truncate text-xs text-slate-600">{tim.kampus}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-red-700">Belum ditautkan ke tim</p>
+                )}
+                <div className="flex items-center justify-between gap-4 md:justify-end">
+                  <p className="text-xs text-slate-600 md:text-right">
+                    <StatusAkun aktif={aktif} />
+                    <span className="block">Sejak {formatWaktuSingkat(p.dibuat_pada)}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => toggle(p)}
+                    className="min-h-9 shrink-0 rounded border border-navy/20 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-kertas"
+                  >
+                    {aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </div>
     </div>
@@ -227,13 +209,9 @@ export function KelolaAkunPemenang() {
 
 function StatusAkun({ aktif }: { aktif: boolean }) {
   return (
-    <span
-      className={cx(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1',
-        aktif ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200',
-      )}
-    >
-      <span className="size-1.5 rounded-full bg-current" />
+    // Teks status editorial (tanpa pill berwarna); titik menandai status akun yang sebenarnya.
+    <span className={cx('inline-flex items-center gap-1.5 text-xs font-semibold', aktif ? 'text-navy' : 'text-slate-600')}>
+      <span aria-hidden className={cx('size-1.5 rounded-full', aktif ? 'bg-gold' : 'bg-slate-400')} />
       {aktif ? 'Aktif' : 'Nonaktif'}
     </span>
   )

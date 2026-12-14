@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { IkonSilang } from './Ikon'
 
 interface Props {
@@ -47,7 +48,9 @@ export function Modal({ terbuka, onTutup, judul, deskripsi, children }: Props) {
 
   if (!terbuka) return null
 
-  return (
+  // Dirender langsung ke <body>: wadah beranimasi (animate-naik menyisakan transform) membuat
+  // position: fixed terkunci di wadah itu, sehingga latar gelap tidak menutup seluruh layar.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
       <div className="absolute inset-0 bg-navy-900/70" onClick={onTutup} aria-hidden />
       <div
@@ -70,6 +73,7 @@ export function Modal({ terbuka, onTutup, judul, deskripsi, children }: Props) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
