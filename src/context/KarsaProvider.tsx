@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { buatDataAwal, FOTO_DEFAULT_TIM } from '../data/mockData'
+import { buatDataAwal } from '../data/mockData'
 import { apiAuth } from '../lib/api'
 import { slotSudahLewat, tanggalLokal, waktuSekarangISO } from '../lib/format'
-import type { AnggotaTim, Hasil, KarsaDB, Konsultasi, Pengguna, PenggunaSesi, SlotKonsultasi, Tim } from '../types/karsa'
+import type { AnggotaTim, Hasil, KarsaDB, Konsultasi, PenggunaSesi, SlotKonsultasi, Tim } from '../types/karsa'
 import { KarsaContext, type KarsaContextValue } from './karsa-context'
 
 /** Naikkan versi saat data awal berubah, supaya cache lama di browser tidak terbaca lagi. */
@@ -35,7 +35,6 @@ const ok = <T,>(data: T): Hasil<T> => ({ ok: true, data })
 const okKosong: Hasil = { ok: true, data: undefined }
 const gagal = (pesan: string) => ({ ok: false, pesan }) as const
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const URL_RE = /^https?:\/\/[^\s.]+\.[^\s]+$/i
 
 export function KarsaProvider({ children }: { children: ReactNode }) {
@@ -104,9 +103,6 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
   }, [aktorSaatIni])
 
   const value = useMemo<KarsaContextValue>(() => {
-    const emailTerpakai = (email: string) =>
-      dbRef.current.pengguna.some((p) => p.email.toLowerCase() === email.trim().toLowerCase())
-
     const bookingAktifSlot = (slotId: number) =>
       dbRef.current.konsultasi.find((k) => k.slot_id === slotId && k.status === 'terjadwal')
 
@@ -288,52 +284,6 @@ export function KarsaProvider({ children }: { children: ReactNode }) {
           ),
         })
         return okKosong
-      },
-
-      buatAkunPemenang({ nama, email, kata_sandi, tim }) {
-        if (aktorSaatIni()?.peran !== 'admin') return gagal('Khusus admin.')
-        if (nama.trim().length < 3) return gagal('Nama minimal 3 huruf.')
-        if (!EMAIL_RE.test(email.trim())) return gagal('Format email belum benar.')
-        if (kata_sandi.length < 6) return gagal('Kata sandi minimal 6 karakter.')
-        if (emailTerpakai(email)) return gagal('Email ini sudah dipakai akun lain.')
-
-        let d = dbRef.current
-        let timId: number
-        if ('tim_id' in tim) {
-          if (!d.tim.some((t) => t.tim_id === tim.tim_id)) return gagal('Pilih tim dari daftar.')
-          timId = tim.tim_id
-        } else {
-          const { nama_tim, kampus, foto_url } = tim.baru
-          if (nama_tim.trim().length < 2) return gagal('Isi nama tim.')
-          if (kampus.trim().length < 3) return gagal('Isi nama kampus.')
-          if (foto_url.trim() && !URL_RE.test(foto_url.trim())) return gagal('URL foto tim belum valid.')
-          if (d.tim.some((t) => t.nama_tim.toLowerCase() === nama_tim.trim().toLowerCase() && t.kampus.toLowerCase() === kampus.trim().toLowerCase()))
-            return gagal('Tim dengan nama dan kampus ini sudah ada. Pilih dari daftar tim.')
-          const timBaru: Tim = {
-            tim_id: idBerikut(d.tim, (t) => t.tim_id),
-            nama_tim: nama_tim.trim(),
-            kampus: kampus.trim(),
-            foto_url: foto_url.trim() || FOTO_DEFAULT_TIM,
-          }
-          d = { ...d, tim: [...d.tim, timBaru] }
-          timId = timBaru.tim_id
-        }
-
-        const akun: Pengguna = {
-          pengguna_id: idBerikut(d.pengguna, (p) => p.pengguna_id),
-          nama: nama.trim(),
-          email: email.trim().toLowerCase(),
-          kata_sandi,
-          peran: 'pemenang',
-          status_akun: 'aktif',
-          dibuat_pada: waktuSekarangISO(),
-        }
-        simpan({
-          ...d,
-          pengguna: [...d.pengguna, akun],
-          anggota_tim: [...d.anggota_tim, { pengguna_id: akun.pengguna_id, tim_id: timId }],
-        })
-        return ok(akun)
       },
 
       ubahStatusAkun(penggunaId, status) {

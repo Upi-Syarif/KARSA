@@ -67,9 +67,6 @@ export const FOTO_HERO: {
  */
 export const FOTO_KATALOG = ['/images/katalog-1.jpg', '/images/katalog-2.jpg', '/images/katalog-3.jpg'] as const
 
-/** Foto default untuk tim baru yang dibuat admin tanpa foto. */
-export const FOTO_DEFAULT_TIM = FOTO_TIM.pialaKonfeti
-
 
 const pengguna: Pengguna[] = [
   { pengguna_id: 1, nama: 'Admin KARSA', email: 'admin@karsa.id', kata_sandi: 'admin123', peran: 'admin', status_akun: 'aktif', dibuat_pada: '2025-01-10T08:00:00' },

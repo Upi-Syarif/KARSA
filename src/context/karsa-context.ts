@@ -32,13 +32,6 @@ export interface InputBooking {
   pertanyaan: string
 }
 
-export interface InputAkunPemenang {
-  nama: string
-  email: string
-  kata_sandi: string
-  tim: { tim_id: number } | { baru: { nama_tim: string; kampus: string; foto_url: string } }
-}
-
 export interface KarsaContextValue {
   db: KarsaDB
   /** Pengguna yang sedang login menurut API (auth/saya.php), atau null. */
@@ -77,7 +70,6 @@ export interface KarsaContextValue {
 
   // Admin
   putuskanLaporan: (laporanId: number, keputusan: 'hapus' | 'abaikan') => Hasil
-  buatAkunPemenang: (input: InputAkunPemenang) => Hasil<Pengguna>
   ubahStatusAkun: (penggunaId: number, status: StatusAkun) => Hasil
 }
 

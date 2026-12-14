@@ -35,7 +35,8 @@ Dari `docs/erd/02_data.sql`, semua memakai kata sandi uji `karsa12345` (hanya un
 | Admin    | admin@karsa.test   |
 
 Akun pemenang Tim Yu Ai Ai (dari `02b_katalog.sql`): `lutfi.astranauts@karsa.test`, kata sandinya dari pemilik akun
-(bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang, dibuat admin.
+(bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang; akun pemenang (seperti
+karya) dibuat langsung lewat seed SQL atau phpMyAdmin, tidak lewat halaman admin.
 
 Pendaftaran mandiri selalu berperan `user`.
 Tombol "Reset data contoh admin" di footer hanya mereset data contoh Dashboard Admin, tidak memengaruhi login atau database.
@@ -72,9 +73,9 @@ punya satu booking terjadwal, jadi pemesanan ulang membuat baris baru. `dibatalk
 Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memakai prepared statement, dan hash kata sandi tidak pernah dikirim ke frontend.
 
 **Batasan saat ini:**
-- Dashboard Admin (laporan karya, akun pemenang) masih memakai data contoh di browser: laporan yang dikirim lewat API
-  belum terlihat di sana, dan akun pemenang yang dibuat di sana belum bisa login. Tombol "Reset data contoh admin" di
-  footer mengembalikan data contoh itu.
+- Dashboard Admin (laporan karya, daftar & status akun pemenang) masih memakai data contoh di browser: laporan yang
+  dikirim lewat API belum terlihat di sana, dan mengubah status akun di sana tidak mengubah database. Tombol
+  "Reset data contoh admin" di footer mengembalikan data contoh itu.
 - Tahap demo: tidak ada yang bisa mengajukan karya. Isi katalog dipilih founder dan diinput langsung oleh admin.
 - Tim tanpa slot belum menampilkan jadwal di halaman booking sampai pemenangnya membuka slot.
 
@@ -101,7 +102,7 @@ src/
 | `/masuk`, `/daftar` | publik (daftar hanya untuk peran user) |
 | `/sesi-saya`      | user |
 | `/pemenang`       | pemenang — Atur Jadwal dan Sesi Booking |
-| `/admin`          | admin — laporan karya, akun pemenang |
+| `/admin`          | admin — tindak lanjut laporan karya, aktif/nonaktif akun pemenang |
 
 ## Menyambungkan fitur lain ke API
 

@@ -50,7 +50,7 @@ export function Footer() {
         terbuka={konfirmasi}
         onTutup={() => setKonfirmasi(false)}
         judul="Reset data contoh admin?"
-        deskripsi="Perubahan di Dashboard Admin pada browser ini (keputusan laporan dan akun pemenang) akan dihapus dan diganti data contoh. Data di database tidak terpengaruh."
+        deskripsi="Perubahan di Dashboard Admin pada browser ini (keputusan laporan dan status akun pemenang) akan dihapus dan diganti data contoh. Data di database tidak terpengaruh."
       >
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button className="btn btn-outline" onClick={() => setKonfirmasi(false)} data-autofocus>
