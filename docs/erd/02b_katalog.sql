@@ -1,40 +1,39 @@
 -- KARSA: 02b_katalog.sql, katalog karya asli
 -- Jalankan sesudah 01_skema.sql dan 02_data.sql (docker-compose.yml memasangnya berurutan).
--- Isi judul, ringkasan, analisis, dan foto dipindah apa adanya dari src/data/mockData.ts.
+-- Berisi 3 lomba, 3 tim, 3 akun pemenang (satu per tim), dan 3 karya tayang.
+-- Isi judul, ringkasan, analisis, dan foto berasal dari data karya asli pemilik produk.
 USE karsa;
 -- Klien mysql di initdb memakai latin1; teks seed dikirim sebagai utf8mb4.
 SET NAMES utf8mb4;
 
--- 1. Karya contoh fiktif di 02_data.sql tidak boleh tampil di katalog publik.
---    Statusnya diubah ke 'dihapus' (barisnya tetap ada, jadi laporan yang merujuknya tetap sah).
-UPDATE karya SET status = 'dihapus' WHERE karya_id IN (1, 2, 3, 4, 5) AND status = 'disetujui';
-
--- Laporan contoh yang masih 'menunggu' semuanya menunjuk karya fiktif di atas (sudah 'dihapus'),
--- jadi ditutup sebagai selesai + hapus supaya tidak muncul sebagai laporan baru di halaman admin.
-UPDATE laporan SET status = 'selesai', keputusan = 'hapus'
-WHERE karya_id IN (1, 2, 3, 4, 5) AND status = 'menunggu';
-
--- 2. Lomba
+-- 1. Lomba
 INSERT INTO lomba (lomba_id, nama_lomba, penyelenggara, kategori, tingkat, tahun) VALUES
   (7, 'ASTRANAUTS 2026 Idea Track FIFGROUP', 'PT Astra International Tbk', 'BCC', 'nasional', 2026),
   (8, 'IT Centrum Startup Hackathon 2025', 'IT Centrum, Fakultas Teknologi Industri, Universitas Islam Indonesia', 'BPC', 'kampus', 2025),
   (9, 'Lomba Desain UI/UX Porsematik x Milad Informatika 2025', 'Jurusan Informatika, Universitas Islam Indonesia', 'BPC', 'kampus', 2025);
 
--- 3. Tim (foto_url sama dengan foto katalog di public/images)
+-- 2. Tim (foto_url sama dengan foto katalog di public/images)
 INSERT INTO tim (tim_id, nama_tim, kampus, foto_url) VALUES
   (7, 'Yu Ai Ai',                  'Universitas Islam Indonesia', '/images/katalog-1.jpg'),
   (8, 'Hackathon UII',             'Universitas Islam Indonesia', '/images/katalog-2.jpg'),
   (9, 'Sumber Rejeki Makmur Jaya', 'Universitas Islam Indonesia', '/images/katalog-3.jpg');
 
--- 4. Akun pemenang: SATU akun per tim, sementara hanya Tim Yu Ai Ai yang punya.
+-- 3. Akun pemenang: SATU akun per tim, ditautkan sebagai ketua lewat anggota_tim.
+--    Akun 17 dan 18 memakai kata sandi demo juara12345 (hash bcrypt), hanya untuk lokal.
 INSERT INTO pengguna (pengguna_id, nama, email, kata_sandi_hash, peran, status_akun) VALUES
   (16, 'Muhammad Lutfi Syarif', 'lutfi.astranauts@karsa.test',
-       '$2y$10$fGeY5hf5g.uKyOYmCrEPye6IFt28YR3hY/sOe4e0njx1wZBeUn3rG', 'pemenang', 'aktif');
+       '$2y$10$fGeY5hf5g.uKyOYmCrEPye6IFt28YR3hY/sOe4e0njx1wZBeUn3rG', 'pemenang', 'aktif'),
+  (17, 'Perwakilan Tim Hackathon UII', 'hackathon.uii@karsa.test',
+       '$2y$10$hSYjPGPBhMIuLN0ZTPZFCe0CSnMKaKyJgiC/cvNe6MZMJ3XRG1.WS', 'pemenang', 'aktif'),
+  (18, 'Perwakilan Tim Sumber Rejeki Makmur Jaya', 'sumber.rejeki@karsa.test',
+       '$2y$10$tccF5ZkqoaFX6QnIWlDmNetvf3dDlAfHhMOVRf8ZVJUBnASYnEH9y', 'pemenang', 'aktif');
 
 INSERT INTO anggota_tim (tim_id, pengguna_id, peran_dalam_tim) VALUES
-  (7, 16, 'ketua');
+  (7, 16, 'ketua'),
+  (8, 17, 'ketua'),
+  (9, 18, 'ketua');
 
--- 5. Karya: disetujui, diunggah dan diverifikasi oleh admin (pengguna_id 1).
+-- 4. Karya: disetujui, diunggah dan diverifikasi oleh admin (pengguna_id 1).
 --    Waktu verifikasi disamakan dengan waktu unggah karena data dipindah dari mock.
 INSERT INTO karya (karya_id, judul, peringkat, ringkasan, analisis_kemenangan, file_bukti, file_cuplikan,
                    link_pengumuman, izin_publikasi, status, alasan_penolakan,

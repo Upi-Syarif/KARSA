@@ -16,28 +16,30 @@ npm run dev                    # http://localhost:5173, /api diteruskan ke http:
 npm run build
 ```
 
-- Database diisi otomatis dari `docs/erd/01_skema.sql`, `02_data.sql` (data uji fiktif), lalu `02b_katalog.sql`
-  (3 karya asli, timnya, dan akun pemenang Tim Yu Ai Ai), **hanya saat volume masih kosong**.
-  `02b_katalog.sql` juga mengubah 5 karya fiktif yang disetujui menjadi `dihapus` (katalog hanya berisi karya asli)
-  dan menutup laporan contoh yang menunjuk karya fiktif itu sebagai `selesai` + `hapus`.
-  Untuk mengulang dari data awal: `docker compose down -v` lalu `docker compose up -d --build`.
+- Database diisi otomatis dari `docs/erd/01_skema.sql`, `02_data.sql` (admin, 5 user contoh, topik), lalu
+  `02b_katalog.sql` (3 lomba, 3 tim, 3 akun pemenang, 3 karya tayang), **hanya saat volume masih kosong**.
+  Tidak ada lagi data fiktif (tim, karya, slot, sesi, atau laporan contoh).
+  Untuk mengulang dari data awal: `docker compose down -v` lalu `docker compose up -d --build`. Perintah ini
+  **menghapus semua isi database lokal**, termasuk akun yang didaftarkan lewat web: cadangkan dulu dengan
+  `mysqldump` ke folder `backup/` (sudah masuk `.gitignore`).
 - phpMyAdmin: http://localhost:8081 (server `db`, user `karsa`, sandi `karsa_lokal`).
 - Port bentrok (misalnya XAMPP)? Salin `.env.example` menjadi `.env` dan ganti `DB_PORT`, `API_PORT`, atau `PMA_PORT`.
   Kalau `API_PORT` diganti, sesuaikan juga `target` proxy di `vite.config.ts`.
 
 ## Akun contoh
 
-Dari `docs/erd/02_data.sql`, semua memakai kata sandi uji `karsa12345` (hanya untuk lokal):
+Kata sandi di bawah **hanya untuk lokal**, jangan dipakai di server online.
 
-| Peran    | Email              |
-|----------|--------------------|
-| User     | intan@karsa.test (juga rafi, citra, hafiz, wulan) |
-| Pemenang | raka@karsa.test (juga nadia, fajar, salsa, dimas, kirana, yoga, maya, bagas) |
-| Admin    | admin@karsa.test   |
+| Peran    | Email | Kata sandi | Sumber |
+|----------|-------|------------|--------|
+| Admin    | admin@karsa.test | `karsa12345` | `02_data.sql` |
+| User     | intan@karsa.test (juga rafi, citra, hafiz, wulan) | `karsa12345` | `02_data.sql` |
+| Pemenang Tim Yu Ai Ai | lutfi.astranauts@karsa.test | dari pemilik akun | `02b_katalog.sql` |
+| Pemenang Tim Hackathon UII | hackathon.uii@karsa.test | `juara12345` | `02b_katalog.sql` |
+| Pemenang Tim Sumber Rejeki Makmur Jaya | sumber.rejeki@karsa.test | `juara12345` | `02b_katalog.sql` |
 
-Akun pemenang Tim Yu Ai Ai (dari `02b_katalog.sql`): `lutfi.astranauts@karsa.test`, kata sandinya dari pemilik akun
-(bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang; akun pemenang (seperti
-karya) dibuat langsung lewat seed SQL atau phpMyAdmin, tidak lewat halaman admin.
+Satu tim hanya punya satu akun pemenang (ketua di `anggota_tim`). Akun pemenang, seperti karya, dibuat langsung lewat
+seed SQL atau phpMyAdmin, tidak lewat halaman admin.
 
 Pendaftaran mandiri selalu berperan `user`. Hanya akun `user` yang bisa booking dan melaporkan karya.
 

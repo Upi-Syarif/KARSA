@@ -29,3 +29,6 @@ dist/
 .DS_Store
 .claude/settings.local.json
 .claude/
+
+# Cadangan database lokal (berisi hash kata sandi dan email); jangan masuk git
+backup/
