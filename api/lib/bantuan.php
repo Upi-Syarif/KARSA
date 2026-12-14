@@ -85,10 +85,54 @@ function pengguna_login(): ?array
     ];
 }
 
-/** Wajib login (401) dengan salah satu peran di $peran (403). Mengembalikan pengguna. */
+/** Kosongkan session dan hapus cookie-nya (logout, atau akun tidak boleh lagi memakai session ini). */
+function akhiri_sesi(): void
+{
+    $_SESSION = [];
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', [
+        'expires' => time() - 3600,
+        'path' => $p['path'],
+        'domain' => $p['domain'],
+        'secure' => $p['secure'],
+        'httponly' => $p['httponly'],
+        'samesite' => $p['samesite'],
+    ]);
+    session_destroy();
+}
+
+/**
+ * Pengguna login yang dicek ulang ke database. Akun yang sudah dihapus atau dinonaktifkan setelah
+ * login dianggap tidak login: session-nya diakhiri dan hasilnya null. Data nama/peran diambil dari database.
+ */
+function pengguna_aktif(): ?array
+{
+    $sesi = pengguna_login();
+    if ($sesi === null) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT nama, email, peran, status_akun FROM pengguna WHERE pengguna_id = ?');
+    $stmt->execute([$sesi['pengguna_id']]);
+    $baris = $stmt->fetch();
+    if ($baris === false || $baris['status_akun'] !== 'aktif') {
+        akhiri_sesi();
+        return null;
+    }
+    return [
+        'pengguna_id' => $sesi['pengguna_id'],
+        'nama' => $baris['nama'],
+        'email' => $baris['email'],
+        'peran' => $baris['peran'],
+    ];
+}
+
+/**
+ * Wajib login dengan akun yang masih aktif (401) dan salah satu peran di $peran (403).
+ * Status akun dicek ulang ke database di setiap permintaan. Mengembalikan pengguna.
+ */
 function wajib_peran(array $peran): array
 {
-    $pengguna = pengguna_login();
+    $pengguna = pengguna_aktif();
     if ($pengguna === null) {
         kirim(401, ['pesan' => 'Kamu perlu masuk dulu.']);
     }

@@ -1,18 +1,20 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useKarsa } from '../../context/karsa-context'
-import { useToast } from '../../context/toast-context'
-import { Modal } from '../ui/Modal'
+import { Link } from 'react-router-dom'
+import { useSesi } from '../../context/sesi-context'
+import { SECTION_BERANDA } from '../../lib/sectionBeranda'
 import { Logo } from './Logo'
-import { LinkKatalog } from './LinkSection'
+import { LinkSection } from './LinkSection'
 
 const TAHUN = new Date().getFullYear()
 
+const KELAS_TAUTAN = 'inline-flex min-h-11 items-center text-white/75 hover:text-gold sm:min-h-9'
+
+/**
+ * Footer: identitas KARSA di kiri, tautan di kanan (section Beranda + akun).
+ * Tautan Masuk/Buat akun hanya untuk pengunjung yang belum login.
+ */
 export function Footer() {
-  const { resetDemo } = useKarsa()
-  const { tampilkan } = useToast()
-  const navigate = useNavigate()
-  const [konfirmasi, setKonfirmasi] = useState(false)
+  const { penggunaAktif, memuatSesi } = useSesi()
+  const tamu = !memuatSesi && !penggunaAktif
 
   return (
     <footer className="relative mt-20 bg-navy-900 text-white">
@@ -21,54 +23,50 @@ export function Footer() {
         <span className="flex-[1.4] bg-gold" />
         <span className="flex-1 bg-bronze" />
       </div>
-      <div className="wadah grid gap-10 py-12 md:grid-cols-[1.1fr_1.4fr]">
+      <div className="wadah grid gap-10 py-12 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:gap-16">
         <div className="space-y-4">
           <Logo />
           <p className="max-w-sm text-sm leading-relaxed text-white/65">
             <strong className="text-white">Katalog Arsip Referensi Sharing Antar Juara.</strong> Tempat belajar dari karya juara
             BCC dan BPC, lengkap dengan alasan kenapa karya itu menang, plus sesi konsultasi terjadwal bareng timnya.
           </p>
-          <nav className="flex flex-wrap gap-x-5 text-sm text-white/70" aria-label="Tautan footer">
-            <LinkKatalog className="inline-flex min-h-11 items-center hover:text-gold">Katalog</LinkKatalog>
-            <Link to="/masuk" className="inline-flex min-h-11 items-center hover:text-gold">Masuk</Link>
-            <Link to="/daftar" className="inline-flex min-h-11 items-center hover:text-gold">Daftar peserta</Link>
-          </nav>
         </div>
 
-        <div className="flex flex-col items-start gap-2 md:items-end md:text-right">
-          <p className="text-xs text-white/60">Data admin masih contoh dan tersimpan di browser ini.</p>
-          <button onClick={() => setKonfirmasi(true)} className="min-h-11 text-xs font-semibold text-white/70 underline underline-offset-4 hover:text-gold">
-            Reset data contoh admin
-          </button>
-        </div>
+        <nav aria-label="Tautan footer" className="flex gap-12 text-sm sm:gap-16 md:justify-self-end">
+          <div>
+            <p className="font-semibold text-white">Jelajahi</p>
+            <ul className="mt-2">
+              {SECTION_BERANDA.map((s) => (
+                <li key={s.id}>
+                  <LinkSection ke={s.id} className={KELAS_TAUTAN}>
+                    {s.label}
+                  </LinkSection>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {tamu && (
+            <div>
+              <p className="font-semibold text-white">Akun</p>
+              <ul className="mt-2">
+                <li>
+                  <Link to="/masuk" className={KELAS_TAUTAN}>
+                    Masuk
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/daftar" className={KELAS_TAUTAN}>
+                    Buat akun
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          )}
+        </nav>
       </div>
       <div className="border-t border-white/10">
         <p className="wadah py-5 text-xs text-white/60">© {TAHUN} KARSA. Dibuat oleh mahasiswa, untuk mahasiswa.</p>
       </div>
-
-      <Modal
-        terbuka={konfirmasi}
-        onTutup={() => setKonfirmasi(false)}
-        judul="Reset data contoh admin?"
-        deskripsi="Perubahan di Dashboard Admin pada browser ini (keputusan laporan dan status akun pemenang) akan dihapus dan diganti data contoh. Data di database tidak terpengaruh."
-      >
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button className="btn btn-outline" onClick={() => setKonfirmasi(false)} data-autofocus>
-            Batal
-          </button>
-          <button
-            className="btn btn-danger"
-            onClick={() => {
-              resetDemo()
-              setKonfirmasi(false)
-              navigate('/')
-              tampilkan('Data contoh admin sudah direset.', 'info')
-            }}
-          >
-            Ya, reset
-          </button>
-        </div>
-      </Modal>
     </footer>
   )
 }

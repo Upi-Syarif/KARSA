@@ -1,32 +1,10 @@
 /**
- * Tipe data KARSA, dibuat mengikuti skema 9 tabel database:
- * pengguna, tim, anggota_tim, lomba, karya, slot_konsultasi,
- * topik_konsultasi, konsultasi, laporan.
- *
- * Nama field sengaja disamakan dengan nama kolom (snake_case) supaya
- * nanti tinggal dipetakan langsung ke respons API.
+ * Tipe data KARSA. Nama field disamakan dengan nama kolom database (snake_case) dan
+ * bentuk response JSON api/*. Tidak ada lagi data tiruan di frontend.
  */
 
 export type Peran = 'user' | 'pemenang' | 'admin'
 export type StatusAkun = 'aktif' | 'nonaktif'
-
-export interface Pengguna {
-  pengguna_id: number
-  nama: string
-  email: string
-  /** Hanya untuk mock. Di backend nyata ini berupa hash dan tidak pernah dikirim ke klien. */
-  kata_sandi: string
-  peran: Peran
-  status_akun: StatusAkun
-  dibuat_pada: string
-}
-
-export interface Tim {
-  tim_id: number
-  nama_tim: string
-  kampus: string
-  foto_url: string
-}
 
 /** Pengguna yang sedang login, dari API (auth/saya.php). Tidak pernah berisi kata sandi. */
 export interface PenggunaSesi {
@@ -36,15 +14,9 @@ export interface PenggunaSesi {
   peran: Peran
 }
 
-/** Tabel penghubung akun ber-peran 'pemenang' dengan timnya. */
-export interface AnggotaTim {
-  pengguna_id: number
-  tim_id: number
-}
-
 export type KategoriLomba = 'BCC' | 'BPC'
 
-/** Urutan tampil kategori (filter katalog, form unggah) + nama panjangnya. */
+/** Urutan tampil kategori (filter katalog) + nama panjangnya. */
 export const KATEGORI_LOMBA: KategoriLomba[] = ['BPC', 'BCC']
 export const NAMA_KATEGORI: Record<KategoriLomba, string> = {
   BPC: 'Business Plan Competition',
@@ -62,91 +34,17 @@ export interface Lomba {
 }
 
 export type Peringkat = 'Juara 1' | 'Juara 2' | 'Juara 3' | 'Best Finalist' | 'Harapan'
-export const PERINGKAT: Peringkat[] = ['Juara 1', 'Juara 2', 'Juara 3', 'Best Finalist', 'Harapan']
+/** 'disetujui' = tayang, 'dihapus' = diturunkan, 'menunggu' = draf. */
 export type StatusKarya = 'menunggu' | 'disetujui' | 'ditolak' | 'dihapus'
-
-export interface Karya {
-  karya_id: number
-  judul: string
-  peringkat: Peringkat
-  ringkasan: string
-  analisis_kemenangan: string
-  /** Nama file bukti juara: hanya dilihat admin, tidak pernah tampil ke publik. */
-  file_bukti: string
-  file_cuplikan: string | null
-  link_pengumuman: string | null
-  /** Wajib true saat diunggah. */
-  izin_publikasi: boolean
-  status: StatusKarya
-  alasan_penolakan: string | null
-  tim_id: number
-  lomba_id: number
-  dibuat_pada: string
-}
-
-export interface SlotKonsultasi {
-  slot_id: number
-  /** Format YYYY-MM-DD */
-  tanggal: string
-  /** Format HH:mm */
-  jam_mulai: string
-  /** Format HH:mm */
-  jam_selesai: string
-  link_meeting: string
-  tim_id: number
-}
-
-export type NamaTopik =
-  | 'Strategi dan ide'
-  | 'Keuangan'
-  | 'Presentasi'
-  | 'Tanya jawab juri'
-  | 'Riset pasar'
 
 export interface TopikKonsultasi {
   topik_id: number
-  nama_topik: NamaTopik
+  nama_topik: string
 }
 
 export type StatusKonsultasi = 'terjadwal' | 'dibatalkan'
 /** Siapa yang membatalkan sesi; null bila belum dibatalkan (atau data lama sebelum kolom ini ada). */
 export type PembatalSesi = 'user' | 'pemenang' | null
-
-export interface Konsultasi {
-  konsultasi_id: number
-  pertanyaan: string | null
-  status: StatusKonsultasi
-  pengguna_id: number
-  slot_id: number
-  topik_id: number
-  dibuat_pada: string
-}
-
-export type StatusLaporan = 'menunggu' | 'selesai'
-export type KeputusanLaporan = 'hapus' | 'abaikan' | null
-
-export interface Laporan {
-  laporan_id: number
-  pengguna_id: number
-  karya_id: number
-  alasan: string
-  status: StatusLaporan
-  keputusan: KeputusanLaporan
-  dibuat_pada: string
-}
-
-/** Seluruh "database" mock yang disimpan di localStorage. */
-export interface KarsaDB {
-  pengguna: Pengguna[]
-  tim: Tim[]
-  anggota_tim: AnggotaTim[]
-  lomba: Lomba[]
-  karya: Karya[]
-  slot_konsultasi: SlotKonsultasi[]
-  topik_konsultasi: TopikKonsultasi[]
-  konsultasi: Konsultasi[]
-  laporan: Laporan[]
-}
 
 // ----------------------------------------------------------------------------
 // Data dari API PHP (api/katalog, api/sesi, api/pemenang). Bentuknya mengikuti response JSON.
@@ -193,7 +91,7 @@ export interface KaryaDetail extends KaryaKatalog {
 /** Data halaman booking satu tim. */
 export interface DataBooking {
   tim: TimApi
-  karya: Pick<Karya, 'karya_id' | 'judul' | 'peringkat'>[]
+  karya: { karya_id: number; judul: string; peringkat: Peringkat }[]
   jadwal: JadwalPublik[]
   topik: TopikKonsultasi[]
 }
@@ -252,5 +150,40 @@ export interface SesiTim {
   bisa_dibatalkan: boolean
 }
 
-/** Hasil aksi yang bisa gagal karena validasi. */
-export type Hasil<T = undefined> = { ok: true; data: T } | { ok: false; pesan: string }
+/** Ringkasan angka di halaman admin (api/admin/statistik.php). */
+export interface StatistikAdmin {
+  laporan_baru: number
+  karya_tayang: number
+  akun_pemenang: number
+}
+
+export type StatusLaporan = 'menunggu' | 'selesai'
+export type KeputusanLaporan = 'hapus' | 'abaikan'
+
+/** Laporan untuk admin. Dikenali lewat pasangan pengguna_id + karya_id (primary key tabel laporan). */
+export interface LaporanAdmin {
+  /** "pengguna_id-karya_id", untuk key React. */
+  kunci: string
+  pengguna_id: number
+  karya_id: number
+  alasan: string
+  status: StatusLaporan
+  keputusan: KeputusanLaporan | null
+  dibuat_pada: string
+  nama_pelapor: string
+  karya: { karya_id: number; judul: string; status: StatusKarya }
+  tim: { nama_tim: string; kampus: string }
+  nama_lomba: string
+  /** Jumlah laporan yang belum diproses untuk karya yang sama. */
+  laporan_menunggu_karya_ini: number
+}
+
+/** Akun pemenang untuk admin (api/admin/pemenang.php). */
+export interface AkunPemenangAdmin {
+  pengguna_id: number
+  nama: string
+  email: string
+  status_akun: StatusAkun
+  dibuat_pada: string
+  tim: TimApi | null
+}

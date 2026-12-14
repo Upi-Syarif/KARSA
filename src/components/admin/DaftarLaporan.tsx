@@ -1,74 +1,90 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useKarsa } from '../../context/karsa-context'
 import { useToast } from '../../context/toast-context'
+import { apiAdmin, pesanGalat } from '../../lib/api'
 import { formatWaktuSingkat, labelTim } from '../../lib/format'
-import type { Laporan, StatusKarya } from '../../types/karsa'
+import { useMuat } from '../../lib/useMuat'
+import type { LaporanAdmin, StatusKarya } from '../../types/karsa'
 import { Modal } from '../ui/Modal'
+import { GagalMuat, Memuat } from '../ui/StatusMuat'
 
 /** Status karya ditulis sebagai teks, bukan badge berwarna. */
 const STATUS_KARYA: Record<StatusKarya, string> = {
   disetujui: 'Tayang',
-  menunggu: 'Menunggu',
-  ditolak: 'Ditolak',
   dihapus: 'Diturunkan',
+  menunggu: 'Draf',
+  ditolak: 'Ditolak',
 }
 
 /**
- * Tab "Laporan Karya": laporan mengalir langsung di atas kertas bergrid, dipisah garis tipis
- * (gaya halaman detail karya). Laporan yang sudah diproses dilipat di bawah.
+ * Tab "Laporan Karya": laporan dari database (api/admin/laporan.php) mengalir langsung di atas kertas
+ * bergrid, dipisah garis tipis. "Turunkan karya" lewat dialog konfirmasi, "Abaikan laporan" langsung.
  */
-export function DaftarLaporan() {
-  const { db, cariKarya, cariTim, cariPengguna, putuskanLaporan } = useKarsa()
+export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
   const { tampilkan } = useToast()
-  const [akanDihapus, setAkanDihapus] = useState<Laporan | null>(null)
+  const data = useMuat(apiAdmin.laporan, 'admin-laporan')
+  const [akanDiturunkan, setAkanDiturunkan] = useState<LaporanAdmin | null>(null)
+  const [diproses, setDiproses] = useState<string | null>(null)
   const [tampilRiwayat, setTampilRiwayat] = useState(false)
 
-  const menunggu = db.laporan.filter((l) => l.status === 'menunggu').sort((a, b) => a.dibuat_pada.localeCompare(b.dibuat_pada))
-  const selesai = db.laporan.filter((l) => l.status === 'selesai').sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada))
-
-  const putuskan = (l: Laporan, keputusan: 'hapus' | 'abaikan') => {
-    const hasil = putuskanLaporan(l.laporan_id, keputusan)
-    if (!hasil.ok) return tampilkan(hasil.pesan, 'galat')
-    tampilkan(
-      keputusan === 'hapus' ? 'Karya diturunkan dari katalog. Datanya tetap tersimpan dengan status "dihapus".' : 'Laporan diabaikan.',
-      'info',
-    )
+  const proses = async (l: LaporanAdmin, aksi: 'turunkan' | 'abaikan') => {
+    setDiproses(l.kunci)
+    try {
+      const hasil = await apiAdmin.prosesLaporan(l, aksi)
+      tampilkan(
+        aksi === 'turunkan'
+          ? `Karya diturunkan dari katalog. ${hasil.laporan_ditutup} laporan untuk karya ini ditandai selesai.`
+          : 'Laporan diabaikan.',
+        'info',
+      )
+    } catch (e) {
+      tampilkan(pesanGalat(e), 'galat')
+    } finally {
+      setDiproses(null)
+      data.muatUlang()
+      onBerubah()
+    }
   }
 
-  const baris = (l: Laporan) => {
-    const karya = cariKarya(l.karya_id)
-    const tim = karya ? cariTim(karya.tim_id) : undefined
-    const pelapor = cariPengguna(l.pengguna_id)
-    const jumlahLaporan = db.laporan.filter((x) => x.karya_id === l.karya_id && x.status === 'menunggu').length
-    const tayang = karya?.status === 'disetujui'
+  if (data.memuat) return <Memuat teks="Memuat laporan..." />
+  if (data.galat || !data.data) {
+    return data.galat ? (
+      <div className="pt-8">
+        <GagalMuat galat={data.galat} onCobaLagi={data.muatUlang} />
+      </div>
+    ) : null
+  }
+
+  const { menunggu, selesai } = data.data
+
+  const baris = (l: LaporanAdmin) => {
+    const tayang = l.karya.status === 'disetujui'
+    const sibuk = diproses === l.kunci
     return (
-      <li key={l.laporan_id} className="py-6">
+      <li key={l.kunci} className="py-6">
         <p className="text-xs text-slate-600">
-          Laporan #{l.laporan_id} · {formatWaktuSingkat(l.dibuat_pada)} · oleh {pelapor?.nama ?? `Peserta #${l.pengguna_id}`}
-          {l.status === 'menunggu' && jumlahLaporan > 1 && (
-            <span className="font-semibold text-navy"> · {jumlahLaporan} laporan untuk karya ini</span>
+          Laporan · {formatWaktuSingkat(l.dibuat_pada)} · oleh {l.nama_pelapor}
+          {l.status === 'menunggu' && l.laporan_menunggu_karya_ini > 1 && (
+            <span className="font-semibold text-navy"> · {l.laporan_menunggu_karya_ini} laporan untuk karya ini</span>
           )}
         </p>
         {tayang ? (
           <Link
-            to={`/karya/${karya.karya_id}`}
+            to={`/karya/${l.karya.karya_id}`}
             target="_blank"
             className="mt-1 inline-block text-lg leading-snug font-bold text-navy hover:underline"
           >
-            {karya.judul}
+            {l.karya.judul}
             <span className="sr-only"> (buka di tab baru)</span>
           </Link>
         ) : (
-          <p className="mt-1 text-lg leading-snug font-bold text-navy">{karya?.judul ?? 'Karya tidak ditemukan'}</p>
+          <p className="mt-1 text-lg leading-snug font-bold text-navy">{l.karya.judul}</p>
         )}
         <p className="text-sm text-slate-600">
-          {tim && (
-            <>
-              oleh {labelTim(tim.nama_tim)} · {tim.kampus} ·{' '}
-            </>
-          )}
-          {karya && <>Status: {STATUS_KARYA[karya.status]}</>}
+          oleh {labelTim(l.tim.nama_tim)} · {l.tim.kampus}
+        </p>
+        <p className="text-sm text-slate-600">
+          {l.nama_lomba} · Status: {STATUS_KARYA[l.karya.status]}
         </p>
 
         <blockquote className="my-3 border-l-2 border-navy/30 py-0.5 pl-4 text-sm text-slate-700">“{l.alasan}”</blockquote>
@@ -78,27 +94,30 @@ export function DaftarLaporan() {
             <>
               <button
                 type="button"
-                onClick={() => setAkanDihapus(l)}
-                className="min-h-9 rounded-md bg-navy px-4 py-2 text-xs font-medium text-white hover:bg-navy/90"
+                disabled={sibuk}
+                onClick={() => setAkanDiturunkan(l)}
+                className="min-h-9 rounded-md bg-navy px-4 py-2 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-60"
               >
                 Turunkan karya
               </button>
               <button
                 type="button"
-                onClick={() => putuskan(l, 'abaikan')}
-                className="min-h-9 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                disabled={sibuk}
+                onClick={() => void proses(l, 'abaikan')}
+                className="min-h-9 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
-                Abaikan laporan
+                {sibuk ? 'Memproses...' : 'Abaikan laporan'}
               </button>
             </>
           ) : (
             <p className="text-xs text-slate-600">
-              Keputusan: <span className="font-semibold text-navy">{l.keputusan === 'hapus' ? 'karya diturunkan' : 'laporan diabaikan'}</span>
+              Keputusan:{' '}
+              <span className="font-semibold text-navy">{l.keputusan === 'hapus' ? 'karya diturunkan' : 'laporan diabaikan'}</span>
             </p>
           )}
           {tayang && (
             <Link
-              to={`/karya/${karya.karya_id}`}
+              to={`/karya/${l.karya.karya_id}`}
               target="_blank"
               className="ml-1 inline-flex min-h-9 items-center text-xs font-medium text-navy hover:underline"
             >
@@ -110,8 +129,6 @@ export function DaftarLaporan() {
       </li>
     )
   }
-
-  const karyaHapus = akanDihapus ? cariKarya(akanDihapus.karya_id) : undefined
 
   return (
     <>
@@ -136,25 +153,25 @@ export function DaftarLaporan() {
       )}
 
       <Modal
-        terbuka={!!akanDihapus}
-        onTutup={() => setAkanDihapus(null)}
+        terbuka={!!akanDiturunkan}
+        onTutup={() => setAkanDiturunkan(null)}
         judul="Turunkan karya dari katalog?"
         deskripsi={
           <>
-            <strong>{karyaHapus?.judul}</strong> akan hilang dari katalog dan statusnya berubah menjadi "dihapus". Data karya tetap
-            tersimpan. Laporan lain untuk karya ini ikut ditandai selesai.
+            <strong>{akanDiturunkan?.karya.judul}</strong> akan hilang dari katalog dan statusnya menjadi "Diturunkan". Data karya
+            tetap tersimpan. Laporan lain yang belum diproses untuk karya ini ikut ditandai selesai.
           </>
         }
       >
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button className="btn btn-outline" onClick={() => setAkanDihapus(null)} data-autofocus>
+          <button className="btn btn-outline" onClick={() => setAkanDiturunkan(null)} data-autofocus>
             Batal
           </button>
           <button
             className="btn btn-navy"
             onClick={() => {
-              if (akanDihapus) putuskan(akanDihapus, 'hapus')
-              setAkanDihapus(null)
+              if (akanDiturunkan) void proses(akanDiturunkan, 'turunkan')
+              setAkanDiturunkan(null)
             }}
           >
             Ya, turunkan karya

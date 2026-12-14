@@ -9,6 +9,11 @@ SET NAMES utf8mb4;
 --    Statusnya diubah ke 'dihapus' (barisnya tetap ada, jadi laporan yang merujuknya tetap sah).
 UPDATE karya SET status = 'dihapus' WHERE karya_id IN (1, 2, 3, 4, 5) AND status = 'disetujui';
 
+-- Laporan contoh yang masih 'menunggu' semuanya menunjuk karya fiktif di atas (sudah 'dihapus'),
+-- jadi ditutup sebagai selesai + hapus supaya tidak muncul sebagai laporan baru di halaman admin.
+UPDATE laporan SET status = 'selesai', keputusan = 'hapus'
+WHERE karya_id IN (1, 2, 3, 4, 5) AND status = 'menunggu';
+
 -- 2. Lomba
 INSERT INTO lomba (lomba_id, nama_lomba, penyelenggara, kategori, tingkat, tahun) VALUES
   (7, 'ASTRANAUTS 2026 Idea Track FIFGROUP', 'PT Astra International Tbk', 'BCC', 'nasional', 2026),

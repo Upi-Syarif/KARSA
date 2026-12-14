@@ -6,11 +6,11 @@ import { ManfaatKarsa } from '../components/beranda/ManfaatKarsa'
 import { KaryaCard } from '../components/karya/KaryaCard'
 import { IkonCari, IkonSilang } from '../components/ui/Ikon'
 import { Kosong } from '../components/ui/Kosong'
-import { useKarsa } from '../context/karsa-context'
+import { useSesi } from '../context/sesi-context'
 import { apiKatalog } from '../lib/api'
 import { useMuat } from '../lib/useMuat'
 import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
-import { FOTO_HERO } from '../data/mockData'
+import { FOTO_HERO } from '../data/fotoHero'
 import { LinkKatalog } from '../components/layout/LinkSection'
 import { cx } from '../lib/format'
 import { gulirKeSection, ID_KATALOG, sectionDiminta } from '../lib/sectionBeranda'
@@ -43,7 +43,7 @@ const normalisasi = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g
 const rankPeringkat: Record<Peringkat, number> = { 'Juara 1': 0, 'Juara 2': 1, 'Juara 3': 2, 'Best Finalist': 3, Harapan: 4 }
 
 export function BerandaPage() {
-  const { penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useSesi()
   // Katalog dari API: hanya karya berstatus 'disetujui'.
   const katalog = useMuat(apiKatalog.daftar, 'katalog')
 
@@ -103,7 +103,7 @@ export function BerandaPage() {
       {/* ============================ HERO ============================ */}
       {/* Tinggi mengikuti isi: teks + tombol, lalu pembatas sobekan. */}
       <section className="relative isolate flex flex-col overflow-hidden text-navy">
-        {/* Kolase foto pemenang. Daftar foto ada di FOTO_HERO (src/data/mockData.ts).
+        {/* Kolase foto pemenang. Daftar foto ada di FOTO_HERO (src/data/fotoHero.ts).
             3 kolom tanpa celah; tiap foto melebar ke kedua sisi dan dimasker silang-pudar (lihat TUMPUK)
             agar sambungannya membaur seperti satu panorama di semua ukuran layar. */}
         {/* Foto dibuat samar sebagai tekstur: satu opacity + grayscale + blur tipis untuk ketiganya sekaligus. */}

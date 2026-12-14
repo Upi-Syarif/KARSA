@@ -3,7 +3,7 @@
 Frontend awal KARSA: katalog karya juara BCC/BPC lengkap dengan analisis kemenangan, plus booking konsultasi terjadwal dengan tim juara.
 
 **Stack:** React 19 · Vite · TypeScript · Tailwind CSS v4 · react-router-dom v7
-**Data:** API PHP + MySQL 8 (Docker) untuk login, katalog, detail karya, jadwal & booking konsultasi, Sesi Saya, Ruang Pemenang, dan kirim laporan. Dashboard Admin masih memakai data tiruan di React Context + localStorage.
+**Data:** semua halaman memakai API PHP + MySQL 8 (Docker): login, katalog, detail karya, jadwal & booking, Sesi Saya, Ruang Pemenang, laporan, dan Dashboard Admin. Tidak ada lagi data tiruan di frontend.
 
 ## Menjalankan
 
@@ -18,7 +18,8 @@ npm run build
 
 - Database diisi otomatis dari `docs/erd/01_skema.sql`, `02_data.sql` (data uji fiktif), lalu `02b_katalog.sql`
   (3 karya asli, timnya, dan akun pemenang Tim Yu Ai Ai), **hanya saat volume masih kosong**.
-  `02b_katalog.sql` juga mengubah 5 karya fiktif yang disetujui menjadi `dihapus`, jadi katalog hanya berisi karya asli.
+  `02b_katalog.sql` juga mengubah 5 karya fiktif yang disetujui menjadi `dihapus` (katalog hanya berisi karya asli)
+  dan menutup laporan contoh yang menunjuk karya fiktif itu sebagai `selesai` + `hapus`.
   Untuk mengulang dari data awal: `docker compose down -v` lalu `docker compose up -d --build`.
 - phpMyAdmin: http://localhost:8081 (server `db`, user `karsa`, sandi `karsa_lokal`).
 - Port bentrok (misalnya XAMPP)? Salin `.env.example` menjadi `.env` dan ganti `DB_PORT`, `API_PORT`, atau `PMA_PORT`.
@@ -38,18 +39,23 @@ Akun pemenang Tim Yu Ai Ai (dari `02b_katalog.sql`): `lutfi.astranauts@karsa.tes
 (bukan `karsa12345`). Tim lain belum punya akun pemenang. Satu tim hanya punya satu akun pemenang; akun pemenang (seperti
 karya) dibuat langsung lewat seed SQL atau phpMyAdmin, tidak lewat halaman admin.
 
-Pendaftaran mandiri selalu berperan `user`.
-Tombol "Reset data contoh admin" di footer hanya mereset data contoh Dashboard Admin, tidak memengaruhi login atau database.
+Pendaftaran mandiri selalu berperan `user`. Hanya akun `user` yang bisa booking dan melaporkan karya.
 
 ## API (folder `api/`)
 
 | Endpoint | Metode | Keterangan |
 |---|---|---|
 | `/auth/daftar.php` | POST JSON `{nama, email, kata_sandi}` | 201, 422 (`galat` per kolom), 409 email kembar |
-| `/auth/masuk.php` | POST JSON `{email, kata_sandi}` | 200, 401 (pesan sama untuk email tidak ada/sandi salah), 403 nonaktif, 422 format email salah, 429 setelah 5 gagal per 5 menit per session |
+| `/auth/masuk.php` | POST JSON `{email, kata_sandi}` | 200, 401 "Email atau kata sandi salah." untuk email tidak ada, sandi salah, **dan akun nonaktif** (dihitung gagal), 422 format email salah, 429 setelah 5 gagal per 5 menit per session |
 | `/auth/keluar.php` | POST | hapus session dan cookie |
-| `/auth/saya.php` | GET | `{"pengguna": {...} | null}` |
+| `/auth/saya.php` | GET | `{"pengguna": {...} | null}`; akun yang sudah nonaktif/terhapus dianggap keluar |
 | `/admin/cek.php` | GET | contoh endpoint khusus admin (401/403) |
+| `/admin/statistik.php` | GET admin | jumlah laporan belum diproses, karya tayang, akun pemenang |
+| `/admin/laporan.php` | GET admin | `{menunggu, selesai}`, terbaru di atas; nama pelapor asli, karya (judul, status), tim, kampus, lomba |
+| `/admin/laporan_proses.php` | POST admin `{pengguna_id, karya_id, aksi}` | transaksi; `turunkan` = karya `dihapus` + semua laporan menunggu untuk karya itu `selesai/hapus`; `abaikan` = laporan ini `selesai/abaikan`; 404 / 409 sudah diproses / 422 aksi salah |
+| `/admin/pemenang.php` | GET admin | akun pemenang + tim (lewat `anggota_tim`), email, status, tanggal dibuat |
+| `/admin/pemenang_status.php` | POST admin `{pengguna_id, status_akun}` | aktif/nonaktif, hanya untuk akun berperan pemenang (404 selain itu) |
+| `/katalog/topik.php` | GET (publik) | daftar topik konsultasi |
 | `/katalog/daftar.php` | GET (publik) | karya `disetujui` + tim + lomba |
 | `/katalog/detail.php?id=` | GET (publik) | detail karya disetujui, nama anggota tim, ringkasan jadwal kosong (404 selain disetujui) |
 | `/katalog/jadwal.php?tim_id=` | GET (publik) | data halaman booking: tim, karyanya, jadwal kosong (tanpa link meeting), topik |
@@ -71,11 +77,14 @@ punya satu booking terjadwal, jadi pemesanan ulang membuat baris baru. `dibatalk
 `alasan_batal` mencatat siapa yang membatalkan dan kenapa. Semua waktu memakai WIB.
 
 Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memakai prepared statement, dan hash kata sandi tidak pernah dikirim ke frontend.
+`wajib_peran` mengecek ulang `status_akun` ke database di setiap permintaan: akun yang dinonaktifkan atau dihapus
+saat masih login langsung dianggap keluar (401). Laporan dikenali lewat pasangan `pengguna_id` + `karya_id`
+(primary key tabel `laporan`).
 
 **Batasan saat ini:**
-- Dashboard Admin (laporan karya, daftar & status akun pemenang) masih memakai data contoh di browser: laporan yang
-  dikirim lewat API belum terlihat di sana, dan mengubah status akun di sana tidak mengubah database. Tombol
-  "Reset data contoh admin" di footer mengembalikan data contoh itu.
+- Menonaktifkan akun pemenang hanya memblokir login (dan mengakhiri sesi login yang sedang berjalan). Jadwal dan sesi
+  booking tim itu tidak diubah: jadwal tetap terlihat dan bisa dipesan peserta, dan sesi terjadwal tidak dibatalkan.
+- Admin tidak membuat akun lewat web. Akun pemenang (satu per tim) dan karya disiapkan lewat seed SQL atau phpMyAdmin.
 - Tahap demo: tidak ada yang bisa mengajukan karya. Isi katalog dipilih founder dan diinput langsung oleh admin.
 - Tim tanpa slot belum menampilkan jadwal di halaman booking sampai pemenangnya membuka slot.
 
@@ -83,11 +92,10 @@ Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memak
 
 ```
 src/
-  types/karsa.ts        tipe 9 tabel (pengguna, tim, anggota_tim, lomba, karya,
-                        slot_konsultasi, topik_konsultasi, konsultasi, laporan)
-  data/mockData.ts      data awal (seed)
-  context/              KarsaProvider = mock backend (semua aksi + validasi), ToastProvider
-  lib/                  format tanggal, penyimpanan & pembuatan berkas PDF, konstanta peran
+  types/karsa.ts        tipe data (mengikuti kolom database dan response API)
+  data/fotoHero.ts      foto kolase Hero Beranda
+  context/              SesiProvider (status login dari API), ToastProvider
+  lib/                  api.ts (semua pemanggil API), useMuat (muat data + muat ulang), format, konstanta peran
   components/           layout, ui, karya, pemenang, admin
   pages/                satu file per rute
 ```
@@ -104,7 +112,7 @@ src/
 | `/pemenang`       | pemenang — Atur Jadwal dan Sesi Booking |
 | `/admin`          | admin — tindak lanjut laporan karya, aktif/nonaktif akun pemenang |
 
-## Menyambungkan fitur lain ke API
+## Menambah fitur
 
-Pemanggil API ada di `src/lib/api.ts`. Operasi data lain masih di `src/context/KarsaProvider.tsx` dengan kontrak di
-`karsa-context.ts`: ganti isi tiap aksi dengan panggilan API, komponen tidak perlu diubah. Upload/download berkas ada di `src/lib/berkas.ts`.
+Tambahkan endpoint di `api/` (pakai `db()`, `wajib_peran`, `baca_json`, prepared statement), pemanggilnya di
+`src/lib/api.ts`, lalu muat datanya di halaman dengan `useMuat` + `Memuat`/`GagalMuat` dari `components/ui/StatusMuat`.

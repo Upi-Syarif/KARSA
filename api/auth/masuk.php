@@ -56,14 +56,12 @@ if ($baris !== false) {
     $cocok = false;
 }
 
-if (!$cocok) {
+// Akun nonaktif dijawab sama persis dengan sandi salah (dan dihitung sebagai percobaan gagal),
+// supaya respons tidak membocorkan bahwa akun itu ada tapi diblokir.
+if (!$cocok || $baris['status_akun'] !== 'aktif') {
     $gagal[] = $sekarang;
     $_SESSION['gagal_masuk'] = $gagal;
     kirim(401, ['pesan' => 'Email atau kata sandi salah.']);
-}
-
-if ($baris['status_akun'] !== 'aktif') {
-    kirim(403, ['pesan' => 'Akun ini sedang dinonaktifkan. Hubungi admin KARSA.']);
 }
 
 // ID session baru setelah login mencegah session fixation.

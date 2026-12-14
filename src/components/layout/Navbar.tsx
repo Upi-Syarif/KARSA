@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LinkSection } from './LinkSection'
-import { useKarsa } from '../../context/karsa-context'
+import { useSesi } from '../../context/sesi-context'
 import { useToast } from '../../context/toast-context'
 import { cx } from '../../lib/format'
 import { SECTION_BERANDA } from '../../lib/sectionBeranda'
@@ -12,7 +12,7 @@ import { Logo } from './Logo'
 
 /** Menu khusus akun yang sedang login, tampil setelah tiga menu section Beranda. */
 function useMenuPeran() {
-  const { penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useSesi()
   if (penggunaAktif?.peran === 'user') return [{ ke: '/sesi-saya', label: 'Sesi Saya' }]
   if (penggunaAktif?.peran === 'pemenang') return [{ ke: '/pemenang', label: 'Ruang Pemenang' }]
   if (penggunaAktif?.peran === 'admin') return [{ ke: '/admin', label: 'Dashboard Admin' }]
@@ -30,7 +30,7 @@ function IkonProfil() {
 }
 
 export function Navbar() {
-  const { penggunaAktif, keluar } = useKarsa()
+  const { penggunaAktif, keluar } = useSesi()
   const { tampilkan } = useToast()
   const menu = useMenuPeran()
   const navigate = useNavigate()

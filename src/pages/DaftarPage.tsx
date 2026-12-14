@@ -3,13 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '../components/layout/AuthShell'
 import { InputSandi } from '../components/ui/InputSandi'
 import { PesanGalat } from '../components/ui/Pesan'
-import { useKarsa } from '../context/karsa-context'
+import { useSesi } from '../context/sesi-context'
 import { useToast } from '../context/toast-context'
 import { STATE_KE_KATALOG } from '../lib/sectionBeranda'
 import { ApiError } from '../lib/api'
 
 export function DaftarPage() {
-  const { daftar } = useKarsa()
+  const { daftar } = useSesi()
   const { tampilkan } = useToast()
   const navigate = useNavigate()
   const lokasi = useLocation()

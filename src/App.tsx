@@ -1,7 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 import { RequireRole } from './components/layout/RequireRole'
-import { KarsaProvider } from './context/KarsaProvider'
+import { SesiProvider } from './context/SesiProvider'
 import { ToastProvider } from './context/ToastProvider'
 import { AdminPage } from './pages/AdminPage'
 import { BerandaPage } from './pages/BerandaPage'
@@ -61,9 +61,9 @@ const router = createBrowserRouter([
 export default function App() {
   return (
     <ToastProvider>
-      <KarsaProvider>
+      <SesiProvider>
         <RouterProvider router={router} />
-      </KarsaProvider>
+      </SesiProvider>
     </ToastProvider>
   )
 }

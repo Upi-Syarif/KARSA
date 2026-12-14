@@ -6,7 +6,7 @@ import { JudulHalaman } from '../components/ui/JudulHalaman'
 import { Kosong } from '../components/ui/Kosong'
 import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
 import { Tabs } from '../components/ui/Tabs'
-import { useKarsa } from '../context/karsa-context'
+import { useSesi } from '../context/sesi-context'
 import { apiPemenang } from '../lib/api'
 import { labelTim } from '../lib/format'
 import { useMuat } from '../lib/useMuat'
@@ -19,7 +19,7 @@ const TAB_VALID: KunciTab[] = ['jadwal', 'sesi']
  * Karya diunggah dan dikelola admin, jadi tidak ada form unggah di sini.
  */
 export function PemenangPage() {
-  const { penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useSesi()
   const [params, setParams] = useSearchParams()
   const tabParam = params.get('tab') as KunciTab | null
   const tab: KunciTab = tabParam && TAB_VALID.includes(tabParam) ? tabParam : 'jadwal'

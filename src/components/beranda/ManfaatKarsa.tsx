@@ -1,5 +1,6 @@
-import { useKarsa } from '../../context/karsa-context'
+import { apiKatalog } from '../../lib/api'
 import { cx } from '../../lib/format'
+import { useMuat } from '../../lib/useMuat'
 import { LinkKatalog } from '../layout/LinkSection'
 import { useTerlihat } from '../../lib/useTerlihat'
 import { CoretanKilau, PanahCatatan, Selotip, Stabilo } from './ArsipDekor'
@@ -16,7 +17,8 @@ const CONTOH_TIKET = ['SAB, 5 DES', '19.00–19.30', 'TOPIK: KEUANGAN', 'TIM ARU
  * tumpukan kertas berkas (arsip karya) dan tiket booking (konsultasi).
  */
 export function ManfaatKarsa() {
-  const { db } = useKarsa()
+  // Topik konsultasi dari database; bila belum termuat atau gagal, daftarnya tidak ditampilkan.
+  const topik = useMuat(apiKatalog.topik, 'topik')
   const stempel = useTerlihat<HTMLDivElement>()
 
   return (
@@ -93,13 +95,15 @@ export function ManfaatKarsa() {
                   Pilih slot yang dibuka tim juara, tentukan topiknya, langsung terkonfirmasi. Tidak perlu chat pribadi atau
                   spam DM. Semua lewat jadwal dan link meeting yang tercatat di KARSA.
                 </p>
-                <ul className="mt-6 flex flex-wrap gap-1.5" aria-label="Topik konsultasi">
-                  {db.topik_konsultasi.map((t) => (
-                    <li key={t.topik_id} className="rounded-[3px] border border-white/25 px-2 py-1 font-mono text-[11px] text-white/85">
-                      {t.nama_topik}
-                    </li>
-                  ))}
-                </ul>
+                {topik.data && topik.data.length > 0 && (
+                  <ul className="mt-6 flex flex-wrap gap-1.5" aria-label="Topik konsultasi">
+                    {topik.data.map((t) => (
+                      <li key={t.topik_id} className="rounded-[3px] border border-white/25 px-2 py-1 font-mono text-[11px] text-white/85">
+                        {t.nama_topik}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* Garis sobekan + takik di kedua ujung */}

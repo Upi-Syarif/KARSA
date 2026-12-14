@@ -4,7 +4,7 @@ import { AuthShell } from '../components/layout/AuthShell'
 import { BERANDA_PERAN } from '../lib/peran'
 import { InputSandi } from '../components/ui/InputSandi'
 import { PesanGalat } from '../components/ui/Pesan'
-import { useKarsa } from '../context/karsa-context'
+import { useSesi } from '../context/sesi-context'
 import { useToast } from '../context/toast-context'
 import type { Peran } from '../types/karsa'
 
@@ -20,7 +20,7 @@ const pesanPerlu: Record<Peran, string> = {
 }
 
 export function MasukPage() {
-  const { masuk } = useKarsa()
+  const { masuk } = useSesi()
   const { tampilkan } = useToast()
   const navigate = useNavigate()
   const state = (useLocation().state ?? {}) as StateMasuk

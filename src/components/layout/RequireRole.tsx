@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { useKarsa } from '../../context/karsa-context'
+import { useSesi } from '../../context/sesi-context'
 import type { Peran } from '../../types/karsa'
 import { BERANDA_PERAN } from '../../lib/peran'
 
@@ -8,7 +8,7 @@ const nama: Record<Peran, string> = { user: 'peserta (User)', pemenang: 'tim Pem
 
 /** Membatasi halaman untuk peran tertentu. Pengunjung diarahkan ke /masuk. */
 export function RequireRole({ peran, children }: { peran: Peran; children: ReactNode }) {
-  const { penggunaAktif, memuatSesi } = useKarsa()
+  const { penggunaAktif, memuatSesi } = useSesi()
   const lokasi = useLocation()
 
   // Jangan mengalihkan ke /masuk sebelum API menjawab siapa yang login.

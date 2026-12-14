@@ -5,7 +5,7 @@ import { FotoTim } from '../components/ui/FotoTim'
 import { IkonBendera, IkonKembali, IkonTautan } from '../components/ui/Ikon'
 import { Modal } from '../components/ui/Modal'
 import { PesanGalat } from '../components/ui/Pesan'
-import { useKarsa } from '../context/karsa-context'
+import { useSesi } from '../context/sesi-context'
 import { apiKatalog, apiLaporan, ApiError, pesanGalat } from '../lib/api'
 import { useMuat } from '../lib/useMuat'
 import { GagalMuat, Memuat } from '../components/ui/StatusMuat'
@@ -20,7 +20,7 @@ const TINGKAT: Record<TingkatLomba, string> = { kampus: 'Kampus', nasional: 'Nas
 
 export function DetailKaryaPage() {
   const { id } = useParams()
-  const { penggunaAktif } = useKarsa()
+  const { penggunaAktif } = useSesi()
   const { tampilkan } = useToast()
   const navigate = useNavigate()
   const [modalLapor, setModalLapor] = useState(false)
@@ -53,6 +53,7 @@ export function DetailKaryaPage() {
 
   const keBooking = () => {
     const tujuan = `/booking/${tim.tim_id}`
+    // Hanya peserta (user) dan pengunjung yang melihat tombol ini; pengunjung diarahkan ke halaman Masuk.
     if (penggunaAktif?.peran === 'user') navigate(tujuan)
     else navigate('/masuk', { state: { dari: tujuan, perlu: 'user' } })
   }
@@ -239,13 +240,17 @@ export function DetailKaryaPage() {
               )}
             </div>
 
-            <button onClick={keBooking} className="btn btn-navy mt-5 w-full">
-              Booking Konsultasi dengan Tim Ini
-            </button>
-            {penggunaAktif && penggunaAktif.peran !== 'user' && (
-              <p className="mt-3 text-center text-xs text-slate-600">Booking hanya untuk akun peserta. Kamu akan diminta masuk ulang.</p>
+            {penggunaAktif && penggunaAktif.peran !== 'user' ? (
+              // Admin dan pemenang tidak bisa booking maupun melapor (server juga menolak: 403).
+              <p className="mt-5 border-t border-slate-200 pt-4 text-sm text-slate-600">Booking dan laporan hanya untuk akun peserta.</p>
+            ) : (
+              <>
+                <button onClick={keBooking} className="btn btn-navy mt-5 w-full">
+                  Booking Konsultasi dengan Tim Ini
+                </button>
+                {!penggunaAktif && <p className="mt-3 text-center text-xs text-slate-600">Kamu perlu masuk sebagai peserta dulu.</p>}
+              </>
             )}
-            {!penggunaAktif && <p className="mt-3 text-center text-xs text-slate-600">Kamu perlu masuk sebagai peserta dulu.</p>}
           </div>
         </aside>
       </div>

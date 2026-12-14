@@ -54,7 +54,16 @@ export function SesiSayaPage() {
     // Tanda "baru" hanya selama sesinya masih aktif (setelah dibatalkan, statusnya yang ditampilkan).
     const baru = k.konsultasi_id === idBaru && aktif
     // Status hanya ditulis bila sesi tidak lagi akan datang (di daftar "Akan datang" sudah jelas).
-    const keterangan = k.status === 'dibatalkan' ? 'Dibatalkan' : !aktif ? 'Sudah lewat' : null
+    const keterangan =
+      k.status === 'dibatalkan'
+        ? k.dibatalkan_oleh === 'user'
+          ? k.alasan_batal
+            ? `Kamu membatalkan: ${k.alasan_batal}`
+            : 'Kamu membatalkan sesi ini.'
+          : 'Dibatalkan'
+        : !aktif
+          ? 'Sudah lewat'
+          : null
     // Dibatalkan tim pemenang: peserta perlu tahu alasannya dan diarahkan memilih jadwal lain.
     const batalOlehTim = k.status === 'dibatalkan' && k.dibatalkan_oleh === 'pemenang'
 

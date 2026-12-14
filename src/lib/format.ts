@@ -5,18 +5,6 @@ export function tanggalLokal(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-/** Tanggal hari ini ditambah `selisihHari`, format YYYY-MM-DD. */
-export function tanggalRelatif(selisihHari: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() + selisihHari)
-  return tanggalLokal(d)
-}
-
-export function jamSekarang(): string {
-  const d = new Date()
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
 function keDate(tanggal: string): Date {
   const [y, m, d] = tanggal.split('-').map(Number)
   return new Date(y, m - 1, d)
@@ -44,23 +32,12 @@ export function pecahTanggal(tanggal: string) {
 
 /** "3 Des 2026" untuk timestamp ISO. */
 export function formatWaktuSingkat(iso: string): string {
-  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  // Waktu dari MySQL memakai spasi ("2026-12-02 08:20:00"); Safari hanya membaca bentuk ISO dengan "T".
+  return new Date(iso.replace(' ', 'T')).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function rentangJam(mulai: string, selesai: string): string {
   return `${mulai.replace(':', '.')}–${selesai.replace(':', '.')} WIB`
-}
-
-/** Apakah slot sudah lewat waktu mulainya. */
-export function slotSudahLewat(tanggal: string, jam_mulai: string): boolean {
-  const hariIni = tanggalLokal()
-  if (tanggal !== hariIni) return tanggal < hariIni
-  return jam_mulai <= jamSekarang()
-}
-
-export function waktuSekarangISO(): string {
-  const d = new Date()
-  return `${tanggalLokal(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
 
 export function inisial(nama: string): string {

@@ -1,77 +1,127 @@
-import { useKarsa } from '../../context/karsa-context'
+import { useState } from 'react'
 import { useToast } from '../../context/toast-context'
+import { apiAdmin, pesanGalat } from '../../lib/api'
 import { cx, formatWaktuSingkat } from '../../lib/format'
-import type { Pengguna } from '../../types/karsa'
+import { useMuat } from '../../lib/useMuat'
+import type { AkunPemenangAdmin } from '../../types/karsa'
 import { FotoTim } from '../ui/FotoTim'
+import { Modal } from '../ui/Modal'
+import { GagalMuat, Memuat } from '../ui/StatusMuat'
 
 /**
- * Tab "Akun Pemenang": daftar akun pemenang dan tombol aktif/nonaktif.
- * Akun baru dibuat lewat seed SQL / phpMyAdmin, jadi tidak ada form pembuatan di sini.
- * Daftar mengalir langsung di atas kertas bergrid, dipisah garis tipis.
+ * Tab "Akun Pemenang": daftar akun dari api/admin/pemenang.php dan tombol aktif/nonaktif.
+ * Akun dibuat lewat seed SQL / phpMyAdmin (tidak ada form di sini). Menonaktifkan hanya memblokir login;
+ * jadwal dan sesi tim tidak diubah. Daftar mengalir langsung di atas kertas bergrid.
  */
-export function KelolaAkunPemenang() {
-  const { db, ubahStatusAkun } = useKarsa()
+export function KelolaAkunPemenang({ onBerubah }: { onBerubah: () => void }) {
   const { tampilkan } = useToast()
+  const data = useMuat(apiAdmin.pemenang, 'admin-pemenang')
+  const [akanDinonaktifkan, setAkanDinonaktifkan] = useState<AkunPemenangAdmin | null>(null)
+  const [diproses, setDiproses] = useState<number | null>(null)
 
-  const akunPemenang = db.pengguna
-    .filter((p) => p.peran === 'pemenang')
-    .map((p) => {
-      const relasi = db.anggota_tim.findLast((a) => a.pengguna_id === p.pengguna_id)
-      return { p, tim: db.tim.find((t) => t.tim_id === relasi?.tim_id) }
-    })
-    .sort((a, b) => b.p.dibuat_pada.localeCompare(a.p.dibuat_pada))
-
-  const toggle = (p: Pengguna) => {
-    const status = p.status_akun === 'aktif' ? 'nonaktif' : 'aktif'
-    const hasil = ubahStatusAkun(p.pengguna_id, status)
-    tampilkan(hasil.ok ? `Akun ${p.nama} sekarang ${status}.` : hasil.pesan, hasil.ok ? 'info' : 'galat')
+  const ubahStatus = async (a: AkunPemenangAdmin, status: 'aktif' | 'nonaktif') => {
+    setDiproses(a.pengguna_id)
+    try {
+      const hasil = await apiAdmin.ubahStatusPemenang(a.pengguna_id, status)
+      tampilkan(hasil.pesan, 'info')
+    } catch (e) {
+      tampilkan(pesanGalat(e), 'galat')
+    } finally {
+      setDiproses(null)
+      data.muatUlang()
+      onBerubah()
+    }
   }
+
+  if (data.memuat) return <Memuat teks="Memuat akun pemenang..." />
+  if (data.galat || !data.data) {
+    return data.galat ? (
+      <div className="pt-8">
+        <GagalMuat galat={data.galat} onCobaLagi={data.muatUlang} />
+      </div>
+    ) : null
+  }
+
+  const akun = data.data
 
   return (
     <div className="pt-8">
       <h2 className="flex items-baseline gap-2 pb-3 font-semibold text-navy">
-        Akun pemenang <span className="text-sm font-normal text-slate-600">{akunPemenang.length}</span>
+        Akun pemenang <span className="text-sm font-normal text-slate-600">{akun.length}</span>
       </h2>
-      <ul className="divide-y divide-slate-200 border-y border-slate-200">
-        {akunPemenang.map(({ p, tim }) => {
-          const aktif = p.status_akun === 'aktif'
-          return (
-            <li
-              key={p.pengguna_id}
-              className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-6"
-            >
-              <div className="min-w-0">
-                <p className={cx('truncate font-medium', aktif ? 'text-ink' : 'text-slate-600')}>{p.nama}</p>
-                <p className="truncate text-xs text-slate-600">{p.email}</p>
-              </div>
-              {tim ? (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <FotoTim tim={tim} className="size-8 shrink-0 rounded" />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm text-ink">{tim.nama_tim}</p>
-                    <p className="truncate text-xs text-slate-600">{tim.kampus}</p>
-                  </div>
+      {akun.length === 0 ? (
+        <p className="border-t border-slate-200 py-10 text-sm text-slate-600">Belum ada akun pemenang.</p>
+      ) : (
+        <ul className="divide-y divide-slate-200 border-y border-slate-200">
+          {akun.map((a) => {
+            const aktif = a.status_akun === 'aktif'
+            const sibuk = diproses === a.pengguna_id
+            return (
+              <li
+                key={a.pengguna_id}
+                className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-6"
+              >
+                <div className="min-w-0">
+                  <p className={cx('truncate font-medium', aktif ? 'text-ink' : 'text-slate-600')}>{a.nama}</p>
+                  <p className="truncate text-xs text-slate-600">{a.email}</p>
                 </div>
-              ) : (
-                <p className="text-xs text-red-700">Belum ditautkan ke tim</p>
-              )}
-              <div className="flex items-center justify-between gap-4 md:justify-end">
-                <p className="text-xs text-slate-600 md:text-right">
-                  <StatusAkun aktif={aktif} />
-                  <span className="block">Sejak {formatWaktuSingkat(p.dibuat_pada)}</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => toggle(p)}
-                  className="min-h-9 shrink-0 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  {aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+                {a.tim ? (
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <FotoTim tim={a.tim} className="size-8 shrink-0 rounded" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm text-ink">{a.tim.nama_tim}</p>
+                      <p className="truncate text-xs text-slate-600">{a.tim.kampus}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-red-700">Belum ditautkan ke tim</p>
+                )}
+                <div className="flex items-center justify-between gap-4 md:justify-end">
+                  <p className="text-xs text-slate-600 md:text-right">
+                    <StatusAkun aktif={aktif} />
+                    <span className="block">Sejak {formatWaktuSingkat(a.dibuat_pada)}</span>
+                  </p>
+                  <button
+                    type="button"
+                    disabled={sibuk}
+                    onClick={() => (aktif ? setAkanDinonaktifkan(a) : void ubahStatus(a, 'aktif'))}
+                    className="min-h-9 shrink-0 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    {sibuk ? 'Memproses...' : aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <Modal
+        terbuka={!!akanDinonaktifkan}
+        onTutup={() => setAkanDinonaktifkan(null)}
+        judul="Nonaktifkan akun ini?"
+        deskripsi={
+          <>
+            <strong>{akanDinonaktifkan?.nama}</strong> tidak bisa masuk lagi, dan sesi login yang sedang berjalan ikut berakhir.
+            Jadwal dan sesi booking timnya tidak diubah. Akun bisa diaktifkan kembali kapan saja.
+          </>
+        }
+      >
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button className="btn btn-outline" onClick={() => setAkanDinonaktifkan(null)} data-autofocus>
+            Batal
+          </button>
+          <button
+            className="btn btn-navy"
+            onClick={() => {
+              if (akanDinonaktifkan) void ubahStatus(akanDinonaktifkan, 'nonaktif')
+              setAkanDinonaktifkan(null)
+            }}
+          >
+            Ya, nonaktifkan
+          </button>
+        </div>
+      </Modal>
     </div>
   )
 }

@@ -1,12 +1,17 @@
 import type {
+  AkunPemenangAdmin,
   DataBooking,
   JadwalTim,
   KaryaDetail,
   KaryaKatalog,
+  LaporanAdmin,
   PenggunaSesi,
   SesiSaya,
   SesiTim,
+  StatistikAdmin,
+  StatusAkun,
   TimApi,
+  TopikKonsultasi,
 } from '../types/karsa'
 
 /**
@@ -86,6 +91,7 @@ export const apiKatalog = {
   daftar: () => panggil<{ karya: KaryaKatalog[] }>('/katalog/daftar.php').then((d) => d.karya),
   detail: (id: number) => panggil<{ karya: KaryaDetail }>(`/katalog/detail.php?id=${id}`).then((d) => d.karya),
   jadwal: (timId: number) => panggil<DataBooking>(`/katalog/jadwal.php?tim_id=${timId}`),
+  topik: () => panggil<{ topik: TopikKonsultasi[] }>('/katalog/topik.php').then((d) => d.topik),
 }
 
 export interface InputPesan {
@@ -140,6 +146,20 @@ export const apiPemenang = {
     panggil<{ pesan: string }>('/pemenang/sesi_batal.php', { method: 'POST', body: { konsultasi_id, alasan } }).then(
       () => undefined,
     ),
+}
+
+/** Admin: laporan karya dan akun pemenang. */
+export const apiAdmin = {
+  statistik: () => panggil<StatistikAdmin>('/admin/statistik.php'),
+  laporan: () => panggil<{ menunggu: LaporanAdmin[]; selesai: LaporanAdmin[] }>('/admin/laporan.php'),
+  prosesLaporan: (laporan: Pick<LaporanAdmin, 'pengguna_id' | 'karya_id'>, aksi: 'turunkan' | 'abaikan') =>
+    panggil<{ pesan: string; laporan_ditutup: number }>('/admin/laporan_proses.php', {
+      method: 'POST',
+      body: { pengguna_id: laporan.pengguna_id, karya_id: laporan.karya_id, aksi },
+    }),
+  pemenang: () => panggil<{ akun: AkunPemenangAdmin[] }>('/admin/pemenang.php').then((d) => d.akun),
+  ubahStatusPemenang: (pengguna_id: number, status_akun: StatusAkun) =>
+    panggil<{ pesan: string }>('/admin/pemenang_status.php', { method: 'POST', body: { pengguna_id, status_akun } }),
 }
 
 /** Pesan galat yang aman ditampilkan, dari apa pun yang dilempar. */

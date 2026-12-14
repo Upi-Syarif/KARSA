@@ -42,16 +42,6 @@ export const IkonVideo = (p: Props) => (
     <path d="m15.5 10.5 5-3v9l-5-3" />
   </svg>
 )
-export const IkonUnduh = (p: Props) => (
-  <svg {...dasar(p)}>
-    <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
-  </svg>
-)
-export const IkonUnggah = (p: Props) => (
-  <svg {...dasar(p)}>
-    <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />
-  </svg>
-)
 export const IkonBendera = (p: Props) => (
   <svg {...dasar(p)}>
     <path d="M5 21V4M5 4h11l-2 4 2 4H5" />

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cx, inisial } from '../../lib/format'
-import type { Tim } from '../../types/karsa'
+import type { TimApi } from '../../types/karsa'
 
 /** Foto tim dengan cadangan inisial bila gambar gagal dimuat. */
 export function FotoTim({
@@ -9,8 +9,8 @@ export function FotoTim({
   besar,
   prioritas,
 }: {
-  /** Tim dari data tiruan atau dari API (foto_url API bisa null). */
-  tim: Pick<Tim, 'nama_tim' | 'kampus'> & { foto_url: string | null }
+  /** Tim dari API; foto_url bisa null (ditampilkan inisial). */
+  tim: Pick<TimApi, 'nama_tim' | 'kampus' | 'foto_url'>
   className?: string
   besar?: boolean
   /** true untuk foto utama di atas lipatan: dimuat segera dengan prioritas tinggi (R-40). */
