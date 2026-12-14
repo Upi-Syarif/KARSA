@@ -24,6 +24,7 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
   const { tampilkan } = useToast()
   const data = useMuat(apiAdmin.laporan, 'admin-laporan')
   const [akanDiturunkan, setAkanDiturunkan] = useState<LaporanAdmin | null>(null)
+  const [akanDitayangkan, setAkanDitayangkan] = useState<LaporanAdmin | null>(null)
   const [diproses, setDiproses] = useState<string | null>(null)
   const [tampilRiwayat, setTampilRiwayat] = useState(false)
 
@@ -38,6 +39,22 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
         'info',
       )
     } catch (e) {
+      tampilkan(pesanGalat(e), 'galat')
+    } finally {
+      setDiproses(null)
+      data.muatUlang()
+      onBerubah()
+    }
+  }
+
+  // Karya yang diturunkan lewat laporan bisa ditayangkan lagi; keputusan laporan tetap 'hapus'.
+  const tayangkanLagi = async (l: LaporanAdmin) => {
+    setDiproses(l.kunci)
+    try {
+      await apiAdmin.tayangkanLagi(l.karya.karya_id)
+      tampilkan('Karya ditayangkan lagi.', 'info')
+    } catch (e) {
+      // 409 (sudah tayang / bukan karya yang diturunkan) atau 404: pesan dari API.
       tampilkan(pesanGalat(e), 'galat')
     } finally {
       setDiproses(null)
@@ -110,10 +127,22 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
               </button>
             </>
           ) : (
-            <p className="text-xs text-slate-600">
-              Keputusan:{' '}
-              <span className="font-semibold text-navy">{l.keputusan === 'hapus' ? 'karya diturunkan' : 'laporan diabaikan'}</span>
-            </p>
+            <>
+              <p className="text-xs text-slate-600">
+                Keputusan:{' '}
+                <span className="font-semibold text-navy">{l.keputusan === 'hapus' ? 'karya diturunkan' : 'laporan diabaikan'}</span>
+              </p>
+              {l.keputusan === 'hapus' && l.karya.status === 'dihapus' && (
+                <button
+                  type="button"
+                  disabled={sibuk}
+                  onClick={() => setAkanDitayangkan(l)}
+                  className="min-h-9 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {sibuk ? 'Memproses...' : 'Tayangkan lagi'}
+                </button>
+              )}
+            </>
           )}
           {tayang && (
             <Link
@@ -175,6 +204,33 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
             }}
           >
             Ya, turunkan karya
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        terbuka={!!akanDitayangkan}
+        onTutup={() => setAkanDitayangkan(null)}
+        judul="Tayangkan lagi karya ini?"
+        deskripsi={
+          <>
+            Karya akan muncul kembali di katalog. <strong>{akanDitayangkan?.karya.judul}</strong> statusnya kembali "Tayang";
+            riwayat laporan dan keputusannya tetap tercatat.
+          </>
+        }
+      >
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button className="btn btn-outline" onClick={() => setAkanDitayangkan(null)} data-autofocus>
+            Batal
+          </button>
+          <button
+            className="btn btn-navy"
+            onClick={() => {
+              if (akanDitayangkan) void tayangkanLagi(akanDitayangkan)
+              setAkanDitayangkan(null)
+            }}
+          >
+            Ya, tayangkan lagi
           </button>
         </div>
       </Modal>

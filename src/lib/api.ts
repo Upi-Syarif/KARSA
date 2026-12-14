@@ -157,6 +157,9 @@ export const apiAdmin = {
       method: 'POST',
       body: { pengguna_id: laporan.pengguna_id, karya_id: laporan.karya_id, aksi },
     }),
+  /** Karya yang diturunkan ('dihapus') kembali tayang ('disetujui'); riwayat laporan tidak berubah. */
+  tayangkanLagi: (karya_id: number) =>
+    panggil<{ pesan: string }>('/admin/karya_tayang.php', { method: 'POST', body: { karya_id } }),
   pemenang: () => panggil<{ akun: AkunPemenangAdmin[] }>('/admin/pemenang.php').then((d) => d.akun),
   ubahStatusPemenang: (pengguna_id: number, status_akun: StatusAkun) =>
     panggil<{ pesan: string }>('/admin/pemenang_status.php', { method: 'POST', body: { pengguna_id, status_akun } }),

@@ -55,6 +55,7 @@ Pendaftaran mandiri selalu berperan `user`. Hanya akun `user` yang bisa booking 
 | `/admin/statistik.php` | GET admin | jumlah laporan belum diproses, karya tayang, akun pemenang |
 | `/admin/laporan.php` | GET admin | `{menunggu, selesai}`, terbaru di atas; nama pelapor asli, karya (judul, status), tim, kampus, lomba |
 | `/admin/laporan_proses.php` | POST admin `{pengguna_id, karya_id, aksi}` | transaksi; `turunkan` = karya `dihapus` + semua laporan menunggu untuk karya itu `selesai/hapus`; `abaikan` = laporan ini `selesai/abaikan`; 404 / 409 sudah diproses / 422 aksi salah |
+| `/admin/karya_tayang.php` | POST admin `{karya_id}` | tayangkan lagi karya yang diturunkan (`dihapus` -> `disetujui`); riwayat laporan tidak diubah; 422 id tidak valid / 404 tidak ada / 409 bukan karya yang diturunkan |
 | `/admin/pemenang.php` | GET admin | akun pemenang + tim (lewat `anggota_tim`), email, status, tanggal dibuat |
 | `/admin/pemenang_status.php` | POST admin `{pengguna_id, status_akun}` | aktif/nonaktif, hanya untuk akun berperan pemenang (404 selain itu) |
 | `/katalog/topik.php` | GET (publik) | daftar topik konsultasi |
@@ -112,7 +113,7 @@ src/
 | `/masuk`, `/daftar` | publik (daftar hanya untuk peran user) |
 | `/sesi-saya`      | user |
 | `/pemenang`       | pemenang — Atur Jadwal dan Sesi Booking |
-| `/admin`          | admin — tindak lanjut laporan karya, aktif/nonaktif akun pemenang |
+| `/admin`          | admin — tindak lanjut laporan karya (turunkan, abaikan, tayangkan lagi), aktif/nonaktif akun pemenang |
 
 ## Menambah fitur
 
