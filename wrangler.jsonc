@@ -1,0 +1,33 @@
+// Cloudflare Worker KARSA (Lapis 2). Deploy: npm run build && npx wrangler@4 deploy
+// Tidak ada token atau rahasia di file ini. ORIGIN_SECRET disimpan lewat: npx wrangler@4 secret put ORIGIN_SECRET
+{
+  "name": "karsa",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // Frontend hasil npm run build. Rute React Router (/karya/9, /admin, ...) jatuh ke index.html.
+  // Worker jalan lebih dulu untuk SEMUA permintaan supaya redirect www -> apex dan proxy /api bisa dilakukan.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+
+  "vars": {
+    "ORIGIN": "https://origin.karsauii.my.id",
+    "HOST_UTAMA": "karsauii.my.id"
+  },
+
+  // Tidak ada cadangan data (KV): kalau origin atau database mati, bagian yang butuh database ikut tidak tersedia.
+
+  // Uji dulu di https://karsa.<subdomain-akunmu>.workers.dev, baru aktifkan rute di bawah (hapus komentarnya)
+  // dan deploy ulang. Rute bekerja di depan catatan DNS yang sudah ada, jadi pindahnya tanpa downtime.
+  "workers_dev": false,
+  // Tidak membuat URL pratinjau per versi upload.
+  "preview_urls": false
+  ,"routes": [
+    { "pattern": "karsauii.my.id/*", "zone_name": "karsauii.my.id" },
+    { "pattern": "www.karsauii.my.id/*", "zone_name": "karsauii.my.id" }
+  ]
+}

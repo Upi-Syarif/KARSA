@@ -97,6 +97,66 @@ Catatan keamanan:
 - Cookie session `KARSASESSID` otomatis ber-flag `Secure` saat diakses lewat HTTPS (dibaca dari `X-Forwarded-Proto`
   atau `CF-Visitor`), tetap `HttpOnly` dan `SameSite=Lax`. Lewat http://localhost tanpa `Secure`.
 
+## Lapis 2: frontend di Cloudflare Workers, backend tetap di laptop
+
+Tujuan: kalau laptop, Docker, atau database mati, https://karsauii.my.id **tetap terbuka** karena tampilan halaman
+(navbar, bagian statis beranda, Tentang, Cara Kerja, footer) disajikan Cloudflare. Semua bagian yang bergantung pada
+database (katalog, detail karya, login, daftar, booking, Sesi Saya, admin, Ruang Pemenang) **ikut tidak tersedia**:
+menampilkan "Layanan sedang tidak tersedia" + "Coba lagi", dan banner gangguan muncul. Tidak ada salinan data.
+
+Cara kerja (`wrangler.jsonc`, `worker/index.ts`):
+- Worker menyajikan `dist/` (rute React Router jatuh ke `index.html`) dan meneruskan `/api/*` ke
+  `https://origin.karsauii.my.id` (tunnel ke `http://web:80`), prefix `/api` tetap. Frontend dan API tetap satu asal,
+  jadi cookie session dan `SameSite=Lax` jalan tanpa CORS. `X-Forwarded-Proto`/`CF-Visitor` diteruskan (cookie `Secure`).
+- `www.karsauii.my.id` diarahkan 301 ke `karsauii.my.id` (cookie session hanya berlaku di satu host).
+- Origin tidak bisa dihubungi (tunnel mati, timeout, 502/503/504/52x/530) -> 503 JSON
+  `{"pesan":"Server KARSA sedang offline. Coba lagi nanti.","kode":"server_offline"}`.
+- Proteksi origin: Worker mengirim header rahasia `X-Karsa-Origin` (= `ORIGIN_SECRET`); nginx menolak (403) host
+  `origin.*` tanpa header yang cocok. `localhost:8082` tidak terpengaruh.
+- Database mati (origin hidup): API menjawab 503 `layanan_tidak_tersedia`, diteruskan Worker apa adanya.
+- `preview_urls: false` (tidak ada URL pratinjau per upload); `public/.assetsignore` (disalin ke `dist/`) mencegah
+  `.DS_Store` ikut di-upload sebagai aset.
+- Pengembangan lokal (`npm run dev` di 5173, `localhost:8082`) tidak berubah dan tidak memakai Worker.
+
+### Persiapan sekali (di laptop server; semua rahasia tidak pernah ditampilkan)
+```bash
+# 1. Rahasia origin (kalau .env belum punya ORIGIN_SECRET), lalu muat ulang nginx supaya memakainya
+grep -q '^ORIGIN_SECRET=.' .env || printf 'ORIGIN_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+docker compose --profile online up -d --build
+
+# 2. Login Cloudflare lewat browser (sekali per laptop)
+npx wrangler@4 login
+
+# 3. Simpan rahasia yang SAMA ke Worker, dibaca langsung dari .env (tidak muncul di layar atau riwayat shell)
+grep '^ORIGIN_SECRET=' .env | cut -d= -f2- | tr -d '\n' | npx wrangler@4 secret put ORIGIN_SECRET
+```
+
+### Pindah ke Worker tanpa downtime (dashboard Cloudflare, berurutan)
+1. **Tunnel** (Zero Trust -> Networks -> Tunnels -> tunnel KARSA -> *Public Hostname*): tambah
+   `origin.karsauii.my.id` -> `http://web:80`. Hostname lama (`karsauii.my.id`, `www`) **biarkan dulu**.
+2. Cek proteksi: buka https://origin.karsauii.my.id di browser, harus **403** (tanpa header rahasia).
+3. Deploy Worker (masih tanpa rute): `npm run build && npx wrangler@4 deploy`. Uji di URL `https://karsa.<subdomain>.workers.dev`
+   yang dicetak wrangler: beranda tampil, katalog termuat, login jalan.
+4. Aktifkan rute: di `wrangler.jsonc` hapus tanda komentar pada `"routes"` (dan koma di depannya), lalu
+   `npx wrangler@4 deploy` lagi. Rute bekerja di depan catatan DNS yang sudah ada, jadi pindahnya instan, tanpa downtime.
+   Rollback cepat: beri komentar lagi pada `"routes"` lalu deploy, atau hapus rute di Workers -> karsa -> Settings -> Domains & Routes.
+5. Cek https://karsauii.my.id (tampil), https://www.karsauii.my.id (pindah ke apex), login, dan katalog.
+6. Setelah stabil (opsional, supaya hanya `origin.` yang menunjuk ke laptop): DNS -> Records -> tambah catatan
+   **AAAA** `www` -> `100::` (Proxied) dan **AAAA** `@` -> `100::` (Proxied); lalu di tunnel hapus Public Hostname
+   `karsauii.my.id` dan `www.karsauii.my.id`. Catatan `100::` hanya "jangkar" supaya rute Worker tetap aktif.
+
+### Update setelah frontend berubah
+```bash
+npm run build && npx wrangler@4 deploy      # frontend di Cloudflare
+docker compose --profile online up -d --build   # backend/nginx di laptop (kalau api/ atau deploy/ berubah)
+```
+
+### Laptop pengganti
+Butuh berkas `.env` berisi **`CLOUDFLARE_TUNNEL_TOKEN`** dan **`ORIGIN_SECRET`** (keduanya rahasia, dibagikan lewat chat
+pribadi, jangan masuk repo), lalu `docker compose --profile online up -d --build`. `ORIGIN_SECRET` harus sama dengan
+yang tersimpan di Worker; kalau dibuat baru, simpan ulang dengan langkah 3 di atas. Untuk `wrangler deploy` dari laptop
+lain cukup `npx wrangler@4 login` dengan akun Cloudflare yang punya akses.
+
 ## API (folder `api/`)
 
 | Endpoint | Metode | Keterangan |
@@ -113,6 +173,7 @@ Catatan keamanan:
 | `/admin/pemenang.php` | GET admin | akun pemenang + tim (lewat `anggota_tim`), email, status, tanggal dibuat |
 | `/admin/pemenang_status.php` | POST admin `{pengguna_id, status_akun}` | aktif/nonaktif, hanya untuk akun berperan pemenang (404 selain itu) |
 | `/katalog/topik.php` | GET (publik) | daftar topik konsultasi |
+| `/status.php` | GET (publik) | `{"api":"ok","db":"ok"\|"mati"}`, selalu 200, `no-store`, tanpa data sensitif |
 | `/katalog/daftar.php` | GET (publik) | karya `disetujui` + tim + lomba |
 | `/katalog/detail.php?id=` | GET (publik) | detail karya disetujui, nama anggota tim, ringkasan jadwal kosong (404 selain disetujui) |
 | `/katalog/jadwal.php?tim_id=` | GET (publik) | data halaman booking: tim, karyanya, jadwal kosong (tanpa link meeting), topik |
@@ -132,6 +193,10 @@ Setiap endpoint pemenang mengecek lewat `anggota_tim` bahwa jadwal/sesi yang dia
 Booking yang dibatalkan tetap tersimpan; kolom `konsultasi.slot_aktif` (GENERATED, UNIQUE) menjamin satu slot hanya
 punya satu booking terjadwal, jadi pemesanan ulang membuat baris baru. `dibatalkan_oleh` ('user'/'pemenang') dan
 `alasan_batal` mencatat siapa yang membatalkan dan kenapa. Semua waktu memakai WIB.
+
+Database tidak tersedia: semua endpoint menjawab **503** `{"pesan":"Layanan data sedang tidak tersedia. Coba lagi nanti.","kode":"layanan_tidak_tersedia"}`
+(`Retry-After: 30`, tanpa detail PDO/host/sandi). Frontend membedakan galat biasa dan layanan tidak tersedia (503, 502/504/52x,
+jaringan, timeout 10 detik): tiap bagian menampilkan pesannya sendiri + "Coba lagi", dan banner global muncul selama gangguan.
 
 Session memakai cookie `KARSASESSID` (HttpOnly, SameSite=Lax). Semua query memakai prepared statement, dan hash kata sandi tidak pernah dikirim ke frontend.
 `wajib_peran` mengecek ulang `status_akun` ke database di setiap permintaan: akun yang dinonaktifkan atau dihapus

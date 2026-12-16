@@ -87,7 +87,14 @@ export function BerandaPage() {
   const karyaKatalog = karyaTampil.filter((k) => cocokFilter(k, filter) && cocokCari(k))
   const jumlahPer = (f: FilterKategori) => karyaTampil.filter((k) => cocokFilter(k, f) && cocokCari(k)).length
   const sedangMencari = kataKunci.length > 0
-  const teksPenghitung = sedangMencari
+  // Angka di filter hanya tampil bila katalog benar-benar termuat; saat memuat atau layanan tidak tersedia
+  // disembunyikan supaya tidak terlihat seperti katalog kosong (0).
+  const adaData = katalog.data !== null
+  const teksPenghitung = !adaData
+    ? katalog.galat
+      ? 'Katalog sedang tidak tersedia'
+      : 'Memuat katalog'
+    : sedangMencari
     ? `${karyaKatalog.length} karya cocok dengan "${cari.trim()}"${filter === 'Semua' ? '' : ` di ${filter}`}`
     : filter === 'Semua'
       ? `${karyaKatalog.length} karya tersedia`
@@ -214,7 +221,9 @@ export function BerandaPage() {
                     )}
                   >
                     {f}
-                    <span className={cx('text-xs font-medium', filter === f ? 'text-navy/70' : 'text-slate-500')}>{jumlahPer(f)}</span>
+                    {adaData && (
+                      <span className={cx('text-xs font-medium', filter === f ? 'text-navy/70' : 'text-slate-500')}>{jumlahPer(f)}</span>
+                    )}
                   </button>
                 ))}
               </div>

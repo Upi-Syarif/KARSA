@@ -1,0 +1,3 @@
+# Berkas yang tidak ikut di-upload sebagai aset Cloudflare Worker (disalin Vite ke dist/ saat build).
+.DS_Store
+**/.DS_Store

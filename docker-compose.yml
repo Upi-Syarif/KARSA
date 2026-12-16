@@ -63,6 +63,10 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    environment:
+      # Rahasia bersama dengan Worker (Lapis 2) untuk host origin.karsauii.my.id. Kosong = host itu ditolak.
+      ORIGIN_SECRET: ${ORIGIN_SECRET:-}
+      NGINX_ENVSUBST_FILTER: "^ORIGIN_SECRET$"
     ports:
       - "127.0.0.1:${WEB_PORT:-8082}:80"
 

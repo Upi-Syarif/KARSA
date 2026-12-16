@@ -32,3 +32,8 @@ dist/
 
 # Cadangan database lokal (berisi hash kata sandi dan email); jangan masuk git
 backup/
+
+# Cloudflare Worker (wrangler): variabel/rahasia lokal dan cache build
+.dev.vars
+.dev.vars.*
+.wrangler/

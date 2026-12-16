@@ -1,0 +1,13 @@
+{
+  // Hanya untuk editor/cek tipe Worker; wrangler membundel sendiri (esbuild).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "WebWorker"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["index.ts"]
+}
