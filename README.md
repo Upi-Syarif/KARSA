@@ -7,14 +7,20 @@ Frontend awal KARSA: katalog karya juara BCC/BPC lengkap dengan analisis kemenan
 
 ## Menjalankan
 
-Butuh Docker Desktop yang sedang berjalan dan Node.js.
+Butuh Docker Desktop yang sedang berjalan. Node.js hanya perlu untuk mode pengembangan (`npm run dev`).
 
 ```bash
-docker compose up -d --build   # db (3306), api PHP (8080), phpMyAdmin (8081)
+docker compose up -d --build   # db (3306), api PHP (8080), phpMyAdmin (8081), web (8082)
 npm install
-npm run dev                    # http://localhost:5173, /api diteruskan ke http://localhost:8080
+npm run dev                    # pengembangan: http://localhost:5173, /api diteruskan ke http://127.0.0.1:8080
 npm run build
 ```
+
+- **Web siap pakai:** http://localhost:8082. Layanan `web` (nginx) membangun frontend sendiri di dalam Docker
+  (multi-stage, `deploy/web.Dockerfile`), menyajikan hasil build, meneruskan `/api/*` ke container PHP dengan prefix
+  `/api` dibuang (sama dengan proxy Vite), dan mengembalikan `index.html` untuk semua rute React Router.
+  Setelah mengubah kode frontend: `docker compose up -d --build web`.
+- Semua port hanya dibuka di `127.0.0.1`, jadi tidak bisa diakses perangkat lain di Wi-Fi yang sama.
 
 - Database diisi otomatis dari `docs/erd/01_skema.sql`, `02_data.sql` (admin, 5 user contoh, topik), lalu
   `02b_katalog.sql` (3 lomba, 3 tim, 3 akun pemenang, 3 karya tayang), **hanya saat volume masih kosong**.
@@ -23,12 +29,13 @@ npm run build
   **menghapus semua isi database lokal**, termasuk akun yang didaftarkan lewat web: cadangkan dulu dengan
   `mysqldump` ke folder `backup/` (sudah masuk `.gitignore`).
 - phpMyAdmin: http://localhost:8081 (server `db`, user `karsa`, sandi `karsa_lokal`).
-- Port bentrok (misalnya XAMPP)? Salin `.env.example` menjadi `.env` dan ganti `DB_PORT`, `API_PORT`, atau `PMA_PORT`.
+- Port bentrok (misalnya XAMPP)? Salin `.env.example` menjadi `.env` dan ganti `DB_PORT`, `API_PORT`, `PMA_PORT`, atau `WEB_PORT`.
   Kalau `API_PORT` diganti, sesuaikan juga `target` proxy di `vite.config.ts`.
 
 ## Akun contoh
 
-Kata sandi di bawah **hanya untuk lokal**, jangan dipakai di server online.
+Kata sandi di bawah **hanya berlaku untuk pengembangan lokal**. Di server online (karsauii.my.id) semuanya sudah
+diganti lewat `tools/ganti_sandi.php`, dan user contoh 12–15 dinonaktifkan (lihat "Mode online").
 
 | Peran    | Email | Kata sandi | Sumber |
 |----------|-------|------------|--------|
@@ -42,6 +49,53 @@ Satu tim hanya punya satu akun pemenang (ketua di `anggota_tim`). Akun pemenang,
 seed SQL atau phpMyAdmin, tidak lewat halaman admin.
 
 Pendaftaran mandiri selalu berperan `user`. Hanya akun `user` yang bisa booking dan melaporkan karya.
+
+## Mode online (https://karsauii.my.id lewat Cloudflare Tunnel)
+
+Laptop menjadi server: Docker berjalan di laptop, dan Cloudflare Tunnel (`cloudflared`) meneruskan
+https://karsauii.my.id ke layanan `web`. Tidak ada port yang dibuka ke internet; HTTPS diurus Cloudflare.
+
+**Penting:** situs hanya bisa diakses selama laptop **menyala, tersambung internet, dan tidak sleep** (atur Energy
+Saver / Battery supaya tidak tidur saat layar mati, dan biarkan Docker Desktop berjalan). Laptop mati = situs offline.
+
+Persiapan sekali (oleh pemegang akun Cloudflare):
+1. Cloudflare Zero Trust → Networks → Tunnels → buat tunnel (tipe *Cloudflared*), salin **token**-nya.
+2. Di tab *Public Hostname* tunnel itu: hostname `karsauii.my.id`, service **`http://web:80`**
+   (nama layanan Docker, bukan localhost). Jangan pernah mengarahkan hostname ke phpMyAdmin, db, atau api langsung.
+3. Disarankan: Security → WAF → *Rate limiting rules*, misalnya maksimal 5 request per menit per IP ke
+   `/api/auth/masuk.php`. Pembatas percobaan login di PHP bekerja per session, jadi mudah diakali bila berdiri sendiri.
+
+Urutan menyalakan online (di laptop server):
+
+```bash
+# 1. Ganti kata sandi akun yang dipakai online (diketik tersembunyi, min. 10 karakter). Ulangi per akun.
+docker compose exec api php tools/ganti_sandi.php admin@karsa.test
+docker compose exec api php tools/ganti_sandi.php lutfi.astranauts@karsa.test
+docker compose exec api php tools/ganti_sandi.php hackathon.uii@karsa.test
+docker compose exec api php tools/ganti_sandi.php sumber.rejeki@karsa.test
+docker compose exec api php tools/ganti_sandi.php intan@karsa.test
+
+# 2. Nonaktifkan user contoh 12-15 (rafi, citra, hafiz, wulan). Diminta sandi DB: karsa_lokal.
+docker compose exec db mysql -u karsa -p karsa -e "UPDATE pengguna SET status_akun = 'nonaktif' WHERE pengguna_id IN (12, 13, 14, 15) AND peran = 'user'; SELECT pengguna_id, email, peran, status_akun FROM pengguna ORDER BY pengguna_id;"
+
+# 3. Isi token di .env (salin dari .env.example). Token RAHASIA: dibagikan lewat chat pribadi, jangan masuk repo.
+#    CLOUDFLARE_TUNNEL_TOKEN=eyJ...
+
+# 4. Nyalakan semua layanan + tunnel.
+docker compose --profile online up -d --build
+docker compose logs -f cloudflared     # tunggu "Registered tunnel connection", lalu buka https://karsauii.my.id
+```
+
+Mematikan mode online (situs lokal tetap jalan): `docker compose stop cloudflared`.
+Anggota tim tanpa token cukup `docker compose up -d`: layanan `cloudflared` ada di profile `online`, jadi tidak ikut
+jalan dan tidak membuat galat walau token kosong.
+
+Catatan keamanan:
+- `tools/ganti_sandi.php` hanya bisa dijalankan dari CLI. Folder `tools/` diblokir Apache (403) dan nginx (404).
+- Akun nonaktif (peran apa pun) ditolak saat login dengan pesan yang sama seperti sandi salah, dan sesi yang sedang
+  berjalan ikut berakhir. Mengaktifkan lagi user contoh: ganti `'nonaktif'` menjadi `'aktif'` pada perintah langkah 2.
+- Cookie session `KARSASESSID` otomatis ber-flag `Secure` saat diakses lewat HTTPS (dibaca dari `X-Forwarded-Proto`
+  atau `CF-Visitor`), tetap `HttpOnly` dan `SameSite=Lax`. Lewat http://localhost tanpa `Secure`.
 
 ## API (folder `api/`)
 

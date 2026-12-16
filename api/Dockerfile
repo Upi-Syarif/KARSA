@@ -2,10 +2,13 @@ FROM php:8.3-apache
 
 RUN docker-php-ext-install pdo_mysql
 
-# Folder lib/ hanya berisi fungsi bantu (di-require), dan Dockerfile ini ikut ter-mount
-# ke /var/www/html: keduanya tidak boleh dibuka langsung dari browser.
+# Folder lib/ hanya berisi fungsi bantu (di-require), tools/ berisi skrip CLI (ganti kata sandi),
+# dan Dockerfile ini ikut ter-mount ke /var/www/html: semuanya tidak boleh dibuka dari browser.
 RUN printf '%s\n' \
     '<Directory /var/www/html/lib>' \
+    '    Require all denied' \
+    '</Directory>' \
+    '<Directory /var/www/html/tools>' \
     '    Require all denied' \
     '</Directory>' \
     '<Files "Dockerfile">' \

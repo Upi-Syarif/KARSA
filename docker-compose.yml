@@ -1,6 +1,8 @@
-# KARSA: lingkungan lokal (MySQL 8 + API PHP + phpMyAdmin).
-# Jalankan: docker compose up -d --build
+# KARSA: MySQL 8 + API PHP + phpMyAdmin + web (nginx, hasil build React), plus Cloudflare Tunnel opsional.
+# Jalankan:        docker compose up -d --build
+# Mode online:     docker compose --profile online up -d --build   (butuh CLOUDFLARE_TUNNEL_TOKEN di .env)
 # Kata sandi di bawah hanya untuk komputer lokal. Bisa ditimpa lewat file .env (lihat .env.example).
+# Semua port hanya dibuka di 127.0.0.1: tidak bisa diakses perangkat lain di jaringan (Wi-Fi) yang sama.
 
 services:
   db:
@@ -20,7 +22,7 @@ services:
       - ./docs/erd/02_data.sql:/docker-entrypoint-initdb.d/02_data.sql:ro
       - ./docs/erd/02b_katalog.sql:/docker-entrypoint-initdb.d/02b_katalog.sql:ro
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
@@ -41,7 +43,7 @@ services:
     volumes:
       - ./api:/var/www/html
     ports:
-      - "${API_PORT:-8080}:80"
+      - "127.0.0.1:${API_PORT:-8080}:80"
 
   phpmyadmin:
     image: phpmyadmin
@@ -51,7 +53,30 @@ services:
     environment:
       PMA_HOST: db
     ports:
-      - "${PMA_PORT:-8081}:80"
+      - "127.0.0.1:${PMA_PORT:-8081}:80"
+
+  # Frontend hasil build (multi-stage, lihat deploy/web.Dockerfile) + /api diteruskan ke layanan api.
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8082}:80"
+
+  # Cloudflare Tunnel: https://karsauii.my.id -> http://web:80. Hanya jalan dengan --profile online,
+  # jadi docker compose up -d biasa tetap jalan walau token kosong. Token rahasia, simpan di .env saja.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["online"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
 
 volumes:
   db_data:

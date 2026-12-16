@@ -1,0 +1,16 @@
+# Konteks build image "web" (deploy/web.Dockerfile) = folder proyek.
+# Jangan kirim rahasia, cadangan database, atau berkas besar ke Docker.
+.git
+.claude
+.vscode
+.idea
+.DS_Store
+node_modules
+dist
+dist-ssr
+backup
+.env
+.env.*
+api
+docs
+*.log

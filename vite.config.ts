@@ -7,9 +7,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      // /api/auth/masuk.php -> http://localhost:8080/auth/masuk.php (container PHP)
+      // /api/auth/masuk.php -> http://127.0.0.1:8080/auth/masuk.php (container PHP).
+      // 127.0.0.1, bukan localhost: port Docker hanya dibuka di IPv4 127.0.0.1, sedangkan
+      // Node bisa me-resolve "localhost" ke IPv6 ::1.
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://127.0.0.1:8080',
         changeOrigin: true,
         rewrite: (jalur) => jalur.replace(/^\/api/, ''),
       },

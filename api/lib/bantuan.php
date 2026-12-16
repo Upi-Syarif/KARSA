@@ -26,11 +26,30 @@ set_exception_handler(function (Throwable $e): void {
     echo json_encode(['pesan' => 'Terjadi kesalahan di server. Coba lagi sebentar lagi.'], JSON_UNESCAPED_UNICODE);
 });
 
+/**
+ * Apakah klien memakai HTTPS. Lewat Cloudflare Tunnel, Apache hanya menerima HTTP dari nginx,
+ * jadi skema asli dibaca dari X-Forwarded-Proto (diteruskan nginx) atau CF-Visitor (dari Cloudflare).
+ * Header palsu hanya bisa membuat cookie LEBIH ketat (Secure), tidak pernah melonggarkannya.
+ */
+function permintaan_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        return true;
+    }
+    $proto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+    if ($proto === 'https') {
+        return true;
+    }
+    $visitor = json_decode((string) ($_SERVER['HTTP_CF_VISITOR'] ?? ''), true);
+    return is_array($visitor) && ($visitor['scheme'] ?? '') === 'https';
+}
+
 session_name('KARSASESSID');
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
-    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    // Secure di HTTPS (karsauii.my.id); tanpa Secure di http://localhost supaya pengembangan tetap jalan.
+    'secure' => permintaan_https(),
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
