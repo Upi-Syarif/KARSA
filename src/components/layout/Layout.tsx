@@ -1,4 +1,5 @@
 import { Outlet, ScrollRestoration } from 'react-router-dom'
+import { BannerLayanan } from './BannerLayanan'
 import { Footer } from './Footer'
 import { Navbar } from './Navbar'
 
@@ -11,6 +12,7 @@ export function Layout() {
         Lewati ke konten
       </a>
       <Navbar />
+      <BannerLayanan />
       <main id="konten" className="flex-1">
         <Outlet />
       </main>

@@ -20,18 +20,40 @@ import type {
  */
 const DASAR = '/api'
 
-/** Galat dari API: status HTTP, pesan untuk ditampilkan, dan galat per kolom (422/409). */
+/** Batas waktu satu permintaan: lewat dari ini dianggap layanan tidak tersedia. */
+const BATAS_WAKTU_MS = 10_000
+
+/**
+ * Galat dari API: status HTTP, pesan untuk ditampilkan, galat per kolom (422/409), dan apakah
+ * penyebabnya layanan tidak tersedia (jaringan/timeout, 503, atau 5xx dari proxy) alih-alih galat biasa.
+ */
 export class ApiError extends Error {
   readonly status: number
   readonly galat: Record<string, string>
+  readonly tidakTersedia: boolean
 
-  constructor(status: number, pesan: string, galat: Record<string, string> = {}) {
+  constructor(status: number, pesan: string, galat: Record<string, string> = {}, tidakTersedia = false) {
     super(pesan)
     this.name = 'ApiError'
     this.status = status
     this.galat = galat
+    this.tidakTersedia = tidakTersedia
   }
 }
+
+/**
+ * Event global "karsa:layanan": dikirim setiap permintaan berhasil (tersedia: true) atau gagal karena
+ * layanan tidak tersedia (tersedia: false). Dipakai banner gangguan; galat 4xx biasa tidak mengirim event.
+ */
+export const EVENT_LAYANAN = 'karsa:layanan'
+export type DetailLayanan = { tersedia: boolean }
+const kabarLayanan = (tersedia: boolean) =>
+  window.dispatchEvent(new CustomEvent<DetailLayanan>(EVENT_LAYANAN, { detail: { tersedia } }))
+
+const PESAN_TIDAK_TERSEDIA = 'Layanan sedang tidak tersedia. Coba lagi beberapa saat lagi.'
+
+/** 502/503/504 dan 520-530 (galat origin Cloudflare) berarti server/layanan di belakangnya tidak tersedia. */
+const statusTidakTersedia = (s: number) => s === 502 || s === 503 || s === 504 || (s >= 520 && s <= 530)
 
 const isObjek = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null
 
@@ -39,6 +61,8 @@ type Metode = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 async function panggil<T>(jalur: string, opsi: { method?: Metode; body?: unknown } = {}): Promise<T> {
   const adaBody = opsi.body !== undefined
+  const batas = new AbortController()
+  const pengatur = setTimeout(() => batas.abort(), BATAS_WAKTU_MS)
   let res: Response
   try {
     res = await fetch(DASAR + jalur, {
@@ -46,28 +70,41 @@ async function panggil<T>(jalur: string, opsi: { method?: Metode; body?: unknown
       credentials: 'same-origin',
       headers: adaBody ? { 'Content-Type': 'application/json', Accept: 'application/json' } : { Accept: 'application/json' },
       body: adaBody ? JSON.stringify(opsi.body) : undefined,
+      signal: batas.signal,
     })
   } catch {
-    throw new ApiError(0, 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.')
+    clearTimeout(pengatur)
+    kabarLayanan(false)
+    const habisWaktu = batas.signal.aborted
+    throw new ApiError(
+      0,
+      habisWaktu ? 'Server tidak merespons. Coba lagi beberapa saat lagi.' : 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.',
+      {},
+      true,
+    )
   }
 
   let data: unknown = null
   try {
     data = await res.json()
   } catch {
-    /* body kosong atau bukan JSON (misalnya proxy gagal karena container API mati) */
+    /* body kosong atau bukan JSON (misalnya halaman galat nginx/Cloudflare saat container API mati) */
+  } finally {
+    clearTimeout(pengatur)
   }
 
   if (!res.ok) {
-    const pesan =
-      isObjek(data) && typeof data.pesan === 'string'
-        ? data.pesan
-        : res.status >= 500
-          ? 'Server API belum berjalan atau sedang bermasalah. Pastikan container Docker aktif.'
-          : `Permintaan gagal (kode ${res.status}).`
+    // Tidak tersedia: 502/503/504/52x, atau 5xx yang bukan JSON dari API (halaman galat proxy).
+    const tidakTersedia = statusTidakTersedia(res.status) || (res.status >= 500 && !isObjek(data))
+    const pesanApi = isObjek(data) && typeof data.pesan === 'string' ? data.pesan : null
+    const pesan = tidakTersedia
+      ? (pesanApi ?? PESAN_TIDAK_TERSEDIA)
+      : (pesanApi ?? (res.status >= 500 ? 'Terjadi kesalahan di server. Coba lagi sebentar lagi.' : `Permintaan gagal (kode ${res.status}).`))
     const galat = isObjek(data) && isObjek(data.galat) ? (data.galat as Record<string, string>) : {}
-    throw new ApiError(res.status, pesan, galat)
+    if (tidakTersedia) kabarLayanan(false)
+    throw new ApiError(res.status, pesan, galat, tidakTersedia)
   }
+  kabarLayanan(true)
   return data as T
 }
 

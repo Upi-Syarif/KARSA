@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { apiAuth } from '../lib/api'
+import { ApiError, apiAuth, EVENT_LAYANAN, type DetailLayanan } from '../lib/api'
 import type { PenggunaSesi } from '../types/karsa'
 import { SesiContext, type SesiContextValue } from './sesi-context'
 
@@ -21,18 +21,39 @@ function hapusKeyLama() {
 export function SesiProvider({ children }: { children: ReactNode }) {
   const [penggunaAktif, setPenggunaAktif] = useState<PenggunaSesi | null>(null)
   const [memuatSesi, setMemuatSesi] = useState(true)
+  const [layananTerganggu, setLayananTerganggu] = useState(false)
 
-  // Saat web dibuka: bersihkan data lama, lalu tanya API siapa yang sedang login.
+  // Saat web dibuka: bersihkan data lama, lalu tanya API siapa yang sedang login. Kalau API/DB tidak
+  // tersedia (atau timeout), anggap belum login dan tandai gangguan; aplikasi tidak tertahan di layar memuat.
   useEffect(() => {
     hapusKeyLama()
     let batal = false
     apiAuth
       .saya()
       .then((p) => !batal && setPenggunaAktif(p))
-      .catch(() => !batal && setPenggunaAktif(null))
+      .catch((e: unknown) => {
+        if (batal) return
+        setPenggunaAktif(null)
+        if (e instanceof ApiError && e.tidakTersedia) setLayananTerganggu(true)
+      })
       .finally(() => !batal && setMemuatSesi(false))
     return () => {
       batal = true
+    }
+  }, [])
+
+  // Banner gangguan mengikuti kabar dari setiap permintaan API (berhasil = pulih, gangguan = terganggu).
+  useEffect(() => {
+    const dengar = (e: Event) => setLayananTerganggu(!(e as CustomEvent<DetailLayanan>).detail.tersedia)
+    window.addEventListener(EVENT_LAYANAN, dengar)
+    return () => window.removeEventListener(EVENT_LAYANAN, dengar)
+  }, [])
+
+  const cekUlang = useCallback(async () => {
+    try {
+      setPenggunaAktif(await apiAuth.saya())
+    } catch {
+      /* status gangguan sudah diperbarui lewat event dari panggil() */
     }
   }, [])
 
@@ -55,8 +76,8 @@ export function SesiProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<SesiContextValue>(
-    () => ({ penggunaAktif, memuatSesi, masuk, daftar, keluar }),
-    [penggunaAktif, memuatSesi, masuk, daftar, keluar],
+    () => ({ penggunaAktif, memuatSesi, masuk, daftar, keluar, layananTerganggu, cekUlang }),
+    [penggunaAktif, memuatSesi, masuk, daftar, keluar, layananTerganggu, cekUlang],
   )
 
   return <SesiContext.Provider value={value}>{children}</SesiContext.Provider>

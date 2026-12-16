@@ -17,13 +17,23 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-// Galat tak terduga (misalnya database mati) tidak boleh membocorkan detail ke klien.
+// Galat tak terduga tidak boleh membocorkan detail ke klien (pesan PDO, nama host, kata sandi).
+// Database tidak tersedia -> 503 + kode, supaya frontend bisa menampilkan "layanan tidak tersedia".
 set_exception_handler(function (Throwable $e): void {
     error_log('[KARSA API] ' . $e->getMessage());
+    $dbMati = $e instanceof LayananDataMati || ($e instanceof PDOException && galat_db_mati($e));
     if (!headers_sent()) {
-        http_response_code(500);
+        http_response_code($dbMati ? 503 : 500);
+        if ($dbMati) {
+            header('Retry-After: 30');
+        }
     }
-    echo json_encode(['pesan' => 'Terjadi kesalahan di server. Coba lagi sebentar lagi.'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(
+        $dbMati
+            ? ['pesan' => 'Layanan data sedang tidak tersedia. Coba lagi nanti.', 'kode' => 'layanan_tidak_tersedia']
+            : ['pesan' => 'Terjadi kesalahan di server. Coba lagi sebentar lagi.'],
+        JSON_UNESCAPED_UNICODE
+    );
 });
 
 /**

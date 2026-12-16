@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthShell } from '../components/layout/AuthShell'
+import { ApiError } from '../lib/api'
 import { BERANDA_PERAN } from '../lib/peran'
 import { InputSandi } from '../components/ui/InputSandi'
 import { PesanGalat } from '../components/ui/Pesan'
@@ -41,7 +42,14 @@ export function MasukPage() {
       const tujuanCocok = state.dari && (!state.perlu || state.perlu === p.peran)
       navigate(tujuanCocok ? state.dari! : BERANDA_PERAN[p.peran], { replace: true })
     } catch (err) {
-      setGalat(err instanceof Error ? err.message : 'Gagal masuk. Coba lagi.')
+      // "Email atau kata sandi salah" hanya datang dari 401 sungguhan; gangguan server diberi pesan sendiri.
+      setGalat(
+        err instanceof ApiError && err.tidakTersedia
+          ? 'Login sedang tidak tersedia, coba beberapa saat lagi.'
+          : err instanceof Error
+            ? err.message
+            : 'Gagal masuk. Coba lagi.',
+      )
       setMemproses(false)
     }
   }

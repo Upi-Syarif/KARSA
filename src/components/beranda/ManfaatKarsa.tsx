@@ -95,6 +95,14 @@ export function ManfaatKarsa() {
                   Pilih slot yang dibuka tim juara, tentukan topiknya, langsung terkonfirmasi. Tidak perlu chat pribadi atau
                   spam DM. Semua lewat jadwal dan link meeting yang tercatat di KARSA.
                 </p>
+                {topik.galat && (
+                  <p className="mt-6 text-sm text-white/75">
+                    Daftar topik belum bisa dimuat.{' '}
+                    <button type="button" onClick={topik.muatUlang} className="min-h-11 font-semibold text-gold underline underline-offset-4">
+                      Coba lagi
+                    </button>
+                  </p>
+                )}
                 {topik.data && topik.data.length > 0 && (
                   <ul className="mt-6 flex flex-wrap gap-1.5" aria-label="Topik konsultasi">
                     {topik.data.map((t) => (

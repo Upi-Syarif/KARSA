@@ -10,11 +10,14 @@ export function Memuat({ teks = 'Memuat data...', className }: { teks?: string; 
   )
 }
 
-/** Data gagal dimuat: pesan dari API + tombol coba lagi. */
+/**
+ * Data gagal dimuat: pesan + tombol coba lagi. Layanan tidak tersedia (server/database mati, jaringan,
+ * timeout) dibedakan dari galat biasa, supaya pengguna tahu masalahnya sementara dan bukan dari dirinya.
+ */
 export function GagalMuat({ galat, onCobaLagi }: { galat: ApiError; onCobaLagi: () => void }) {
   return (
     <Kosong
-      judul="Data belum bisa dimuat"
+      judul={galat.tidakTersedia ? 'Layanan sedang tidak tersedia' : 'Data belum bisa dimuat'}
       aksi={
         <button type="button" onClick={onCobaLagi} className="btn btn-navy">
           Coba lagi

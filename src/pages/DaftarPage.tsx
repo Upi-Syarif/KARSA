@@ -38,7 +38,9 @@ export function DaftarPage() {
       if (dari) navigate(dari, { replace: true })
       else navigate('/', { replace: true, state: STATE_KE_KATALOG })
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.tidakTersedia) {
+        setGalat('Pendaftaran sedang tidak tersedia, coba beberapa saat lagi.')
+      } else if (err instanceof ApiError) {
         setGalatKolom(err.galat)
         setGalat(err.message)
       } else {

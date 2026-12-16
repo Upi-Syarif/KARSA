@@ -18,6 +18,10 @@ export interface SesiContextValue {
   /** Daftar akun user lalu langsung masuk. */
   daftar: (input: InputDaftar) => Promise<PenggunaSesi>
   keluar: () => Promise<void>
+  /** true saat server/database tidak tersedia (cek sesi gagal, atau permintaan terakhir gagal karena gangguan). */
+  layananTerganggu: boolean
+  /** Cek ulang status login ke API (tombol "Coba lagi" di banner dan halaman berperan). */
+  cekUlang: () => Promise<void>
 }
 
 export const SesiContext = createContext<SesiContextValue | null>(null)
