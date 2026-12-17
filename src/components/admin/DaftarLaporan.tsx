@@ -237,7 +237,7 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
             Batal
           </button>
           <button
-            className="btn btn-navy"
+            className="btn btn-danger"
             onClick={() => {
               if (akanDiturunkan) void proses(akanDiturunkan, 'turunkan')
               setAkanDiturunkan(null)
