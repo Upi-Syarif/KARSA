@@ -12,7 +12,6 @@ import { useMuat } from '../lib/useMuat'
 import type { SesiSaya } from '../types/karsa'
 import { LinkKatalog } from '../components/layout/LinkSection'
 
-/** Alasan dari pemenang diakhiri tanda baca, supaya kalimat berikutnya ("Silakan ...") tidak menempel. */
 const sebagaiKalimat = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`)
 
 export function SesiSayaPage() {

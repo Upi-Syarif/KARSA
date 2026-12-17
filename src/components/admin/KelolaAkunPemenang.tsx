@@ -4,14 +4,13 @@ import { apiAdmin, pesanGalat } from '../../lib/api'
 import { cx, formatWaktuSingkat } from '../../lib/format'
 import { useMuat } from '../../lib/useMuat'
 import type { AkunPemenangAdmin } from '../../types/karsa'
-import { FotoTim } from '../ui/FotoTim'
 import { Modal } from '../ui/Modal'
 import { GagalMuat, Memuat } from '../ui/StatusMuat'
 
 /**
  * Tab "Akun Pemenang": daftar akun dari api/admin/pemenang.php dan tombol aktif/nonaktif.
  * Akun dibuat lewat seed SQL / phpMyAdmin (tidak ada form di sini). Menonaktifkan hanya memblokir login;
- * jadwal dan sesi tim tidak diubah. Daftar mengalir langsung di atas kertas bergrid.
+ * jadwal dan sesi tim tidak diubah. Ditampilkan sebagai satu tabel datar.
  */
 export function KelolaAkunPemenang({ onBerubah }: { onBerubah: () => void }) {
   const { tampilkan } = useToast()
@@ -45,55 +44,76 @@ export function KelolaAkunPemenang({ onBerubah }: { onBerubah: () => void }) {
   const akun = data.data
 
   return (
-    <div className="pt-8">
-      <h2 className="flex items-baseline gap-2 pb-3 font-semibold text-navy">
-        Akun pemenang <span className="text-sm font-normal text-slate-600">{akun.length}</span>
+    <div className="pt-6">
+      <h2 className="mb-3 text-sm font-semibold text-navy">
+        Akun pemenang <span className="font-normal text-slate-600">({akun.length})</span>
       </h2>
       {akun.length === 0 ? (
-        <p className="border-t border-slate-200 py-10 text-sm text-slate-600">Belum ada akun pemenang.</p>
+        <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-600">
+          Belum ada akun pemenang.
+        </p>
       ) : (
-        <ul className="divide-y divide-slate-200 border-y border-slate-200">
-          {akun.map((a) => {
-            const aktif = a.status_akun === 'aktif'
-            const sibuk = diproses === a.pengguna_id
-            return (
-              <li
-                key={a.pengguna_id}
-                className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center md:gap-6"
-              >
-                <div className="min-w-0">
-                  <p className={cx('truncate font-medium', aktif ? 'text-ink' : 'text-slate-600')}>{a.nama}</p>
-                  <p className="truncate text-xs text-slate-600">{a.email}</p>
-                </div>
-                {a.tim ? (
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <FotoTim tim={a.tim} className="size-8 shrink-0 rounded" />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-ink">{a.tim.nama_tim}</p>
-                      <p className="truncate text-xs text-slate-600">{a.tim.kampus}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-red-700">Belum ditautkan ke tim</p>
-                )}
-                <div className="flex items-center justify-between gap-4 md:justify-end">
-                  <p className="text-xs text-slate-600 md:text-right">
-                    <StatusAkun aktif={aktif} />
-                    <span className="block">Sejak {formatWaktuSingkat(a.dibuat_pada)}</span>
-                  </p>
-                  <button
-                    type="button"
-                    disabled={sibuk}
-                    onClick={() => (aktif ? setAkanDinonaktifkan(a) : void ubahStatus(a, 'aktif'))}
-                    className="min-h-9 shrink-0 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    {sibuk ? 'Memproses...' : aktif ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+          <table className="w-full min-w-[720px] text-left">
+            <thead className="border-b border-[#14213D] bg-[#14213D]">
+              <tr>
+                {['Akun', 'Tim', 'Terdaftar', 'Status', 'Aksi'].map((k) => (
+                  <th key={k} scope="col" className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-white">
+                    {k}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {akun.map((a) => {
+                const aktif = a.status_akun === 'aktif'
+                const sibuk = diproses === a.pengguna_id
+                return (
+                  <tr key={a.pengguna_id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3 align-top text-sm">
+                      <span className="block font-medium text-navy">{a.nama}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{a.email}</span>
+                    </td>
+                    <td className="px-4 py-3 align-top text-sm">
+                      {a.tim ? (
+                        <>
+                          <span className="block text-slate-800">{a.tim.nama_tim}</span>
+                          <span className="mt-0.5 block text-xs text-slate-500">{a.tim.kampus}</span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-red-700">Belum ditautkan ke tim</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-top text-sm text-slate-600">
+                      {formatWaktuSingkat(a.dibuat_pada)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 align-top text-sm">
+                      <span className={cx('inline-flex items-center gap-1.5', aktif ? 'text-slate-800' : 'text-slate-500')}>
+                        <span aria-hidden className={cx('size-1.5 rounded-full', aktif ? 'bg-emerald-600' : 'bg-slate-400')} />
+                        {aktif ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 align-top text-sm">
+                      <button
+                        type="button"
+                        disabled={sibuk}
+                        onClick={() => (aktif ? setAkanDinonaktifkan(a) : void ubahStatus(a, 'aktif'))}
+                        className={cx(
+                          'whitespace-nowrap rounded border px-3 py-1.5 text-xs font-medium disabled:opacity-60',
+                          aktif
+                            ? 'border-transparent bg-red-600 text-white hover:bg-red-700'
+                            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+                        )}
+                      >
+                        {sibuk ? 'Memproses...' : aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <Modal
@@ -126,12 +146,3 @@ export function KelolaAkunPemenang({ onBerubah }: { onBerubah: () => void }) {
   )
 }
 
-function StatusAkun({ aktif }: { aktif: boolean }) {
-  return (
-    // Teks status editorial (tanpa pill berwarna); titik menandai status akun yang sebenarnya.
-    <span className={cx('inline-flex items-center gap-1.5 text-xs font-semibold', aktif ? 'text-navy' : 'text-slate-600')}>
-      <span aria-hidden className={cx('size-1.5 rounded-full', aktif ? 'bg-gold' : 'bg-slate-400')} />
-      {aktif ? 'Aktif' : 'Nonaktif'}
-    </span>
-  )
-}

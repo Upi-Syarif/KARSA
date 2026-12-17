@@ -8,6 +8,13 @@ import type { LaporanAdmin, StatusKarya } from '../../types/karsa'
 import { Modal } from '../ui/Modal'
 import { GagalMuat, Memuat } from '../ui/StatusMuat'
 
+// Gaya tabel datar (dipakai juga di tab Akun Pemenang).
+const WADAH = 'overflow-x-auto rounded-md border border-slate-200 bg-white'
+const THEAD = 'border-b border-[#14213D] bg-[#14213D]'
+const TH = 'whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-white'
+const BARIS = 'hover:bg-slate-50/70'
+const SEL = 'px-4 py-3 align-top text-sm'
+
 /** Status karya ditulis sebagai teks, bukan badge berwarna. */
 const STATUS_KARYA: Record<StatusKarya, string> = {
   disetujui: 'Tayang',
@@ -17,8 +24,9 @@ const STATUS_KARYA: Record<StatusKarya, string> = {
 }
 
 /**
- * Tab "Laporan Karya": laporan dari database (api/admin/laporan.php) mengalir langsung di atas kertas
- * bergrid, dipisah garis tipis. "Turunkan karya" lewat dialog konfirmasi, "Abaikan laporan" langsung.
+ * Tab "Laporan Karya": dua tabel datar dari api/admin/laporan.php, yaitu laporan yang perlu ditinjau dan
+ * laporan yang sudah diproses (bisa dilipat). "Turunkan" dan "Tayangkan lagi" lewat dialog konfirmasi,
+ * "Abaikan" langsung.
  */
 export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
   const { tampilkan } = useToast()
@@ -74,111 +82,143 @@ export function DaftarLaporan({ onBerubah }: { onBerubah: () => void }) {
 
   const { menunggu, selesai } = data.data
 
-  const baris = (l: LaporanAdmin) => {
-    const tayang = l.karya.status === 'disetujui'
-    const sibuk = diproses === l.kunci
-    return (
-      <li key={l.kunci} className="py-6">
-        <p className="text-xs text-slate-600">
-          Laporan · {formatWaktuSingkat(l.dibuat_pada)} · oleh {l.nama_pelapor}
-          {l.status === 'menunggu' && l.laporan_menunggu_karya_ini > 1 && (
-            <span className="font-semibold text-navy"> · {l.laporan_menunggu_karya_ini} laporan untuk karya ini</span>
-          )}
-        </p>
-        {tayang ? (
-          <Link
-            to={`/karya/${l.karya.karya_id}`}
-            target="_blank"
-            className="mt-1 inline-block text-lg leading-snug font-bold text-navy hover:underline"
-          >
-            {l.karya.judul}
-            <span className="sr-only"> (buka di tab baru)</span>
-          </Link>
-        ) : (
-          <p className="mt-1 text-lg leading-snug font-bold text-navy">{l.karya.judul}</p>
-        )}
-        <p className="text-sm text-slate-600">
-          oleh {labelTim(l.tim.nama_tim)} · {l.tim.kampus}
-        </p>
-        <p className="text-sm text-slate-600">
-          {l.nama_lomba} · Status: {STATUS_KARYA[l.karya.status]}
-        </p>
+  /** Sel karya: judul sebagai tautan ke detail (hanya bila masih tayang) + nama tim kecil. */
+  const selKarya = (l: LaporanAdmin) => (
+    <td className={SEL}>
+      {l.karya.status === 'disetujui' ? (
+        <Link to={`/karya/${l.karya.karya_id}`} target="_blank" className="font-medium text-navy hover:underline">
+          {l.karya.judul}
+          <span className="sr-only"> (buka di tab baru)</span>
+        </Link>
+      ) : (
+        <span className="font-medium text-navy">{l.karya.judul}</span>
+      )}
+      <span className="mt-0.5 block text-xs text-slate-500">{labelTim(l.tim.nama_tim)}</span>
+      {l.status === 'menunggu' && l.laporan_menunggu_karya_ini > 1 && (
+        <span className="mt-0.5 block text-xs font-medium text-navy">{l.laporan_menunggu_karya_ini} laporan untuk karya ini</span>
+      )}
+    </td>
+  )
 
-        <blockquote className="my-3 border-l-2 border-navy/30 py-0.5 pl-4 text-sm text-slate-700">“{l.alasan}”</blockquote>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {l.status === 'menunggu' ? (
-            <>
-              <button
-                type="button"
-                disabled={sibuk}
-                onClick={() => setAkanDiturunkan(l)}
-                className="min-h-9 rounded-md bg-navy px-4 py-2 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-60"
-              >
-                Turunkan karya
-              </button>
-              <button
-                type="button"
-                disabled={sibuk}
-                onClick={() => void proses(l, 'abaikan')}
-                className="min-h-9 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                {sibuk ? 'Memproses...' : 'Abaikan laporan'}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-xs text-slate-600">
-                Keputusan:{' '}
-                <span className="font-semibold text-navy">{l.keputusan === 'hapus' ? 'karya diturunkan' : 'laporan diabaikan'}</span>
-              </p>
-              {l.keputusan === 'hapus' && l.karya.status === 'dihapus' && (
-                <button
-                  type="button"
-                  disabled={sibuk}
-                  onClick={() => setAkanDitayangkan(l)}
-                  className="min-h-9 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  {sibuk ? 'Memproses...' : 'Tayangkan lagi'}
-                </button>
-              )}
-            </>
-          )}
-          {tayang && (
-            <Link
-              to={`/karya/${l.karya.karya_id}`}
-              target="_blank"
-              className="ml-1 inline-flex min-h-9 items-center text-xs font-medium text-navy hover:underline"
-            >
-              Buka karya <span aria-hidden>&nbsp;↗</span>
-              <span className="sr-only"> (tab baru)</span>
-            </Link>
-          )}
-        </div>
-      </li>
-    )
-  }
+  const selUmum = (l: LaporanAdmin) => (
+    <>
+      <td className={`${SEL} whitespace-nowrap text-slate-600`}>{formatWaktuSingkat(l.dibuat_pada)}</td>
+      {selKarya(l)}
+      <td className={`${SEL} whitespace-nowrap text-slate-700`}>{l.nama_pelapor}</td>
+      <td className={`${SEL} min-w-40 max-w-xs text-slate-700`}>{l.alasan}</td>
+    </>
+  )
 
   return (
     <>
-      {menunggu.length === 0 ? (
-        <p className="py-10 text-sm text-slate-600">Tidak ada laporan baru. Laporan dari peserta tentang karya di katalog akan muncul di sini.</p>
-      ) : (
-        <ul className="divide-y divide-slate-200">{menunggu.map(baris)}</ul>
-      )}
+      <section aria-labelledby="judul-perlu-ditinjau" className="pt-6">
+        <h2 id="judul-perlu-ditinjau" className="mb-3 text-sm font-semibold text-navy">
+          Perlu ditinjau <span className="font-normal text-slate-600">({menunggu.length})</span>
+        </h2>
+        {menunggu.length === 0 ? (
+          <p className="rounded-md border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-600">
+            Tidak ada laporan baru. Laporan dari peserta tentang karya di katalog akan muncul di sini.
+          </p>
+        ) : (
+          <div className={WADAH}>
+            <table className="w-full min-w-[880px] text-left">
+              <thead className={THEAD}>
+                <tr>
+                  {['Tanggal', 'Karya', 'Pelapor', 'Alasan', 'Status Karya', 'Aksi'].map((k) => (
+                    <th key={k} scope="col" className={TH}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {menunggu.map((l) => {
+                  const sibuk = diproses === l.kunci
+                  return (
+                    <tr key={l.kunci} className={BARIS}>
+                      {selUmum(l)}
+                      <td className={`${SEL} whitespace-nowrap text-slate-700`}>{STATUS_KARYA[l.karya.status]}</td>
+                      <td className={SEL}>
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <button
+                            type="button"
+                            disabled={sibuk}
+                            onClick={() => setAkanDiturunkan(l)}
+                            className="rounded bg-navy px-3 py-1.5 text-xs font-medium text-white hover:bg-navy/90 disabled:opacity-60"
+                          >
+                            Turunkan
+                          </button>
+                          <button
+                            type="button"
+                            disabled={sibuk}
+                            onClick={() => void proses(l, 'abaikan')}
+                            className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                          >
+                            {sibuk ? 'Memproses...' : 'Abaikan'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {selesai.length > 0 && (
-        <div className="border-t border-slate-200">
+        <section className="mt-8">
           <button
             type="button"
             onClick={() => setTampilRiwayat((v) => !v)}
             aria-expanded={tampilRiwayat}
-            className="flex min-h-11 items-center gap-2 pt-4 text-xs text-slate-600 hover:text-navy"
+            aria-controls="tabel-laporan-diproses"
+            className="mb-3 flex min-h-9 items-center gap-2 text-sm font-semibold text-navy hover:text-navy/70"
           >
-            <span aria-hidden>{tampilRiwayat ? '▾' : '▸'}</span> Laporan yang sudah diproses ({selesai.length})
+            <span aria-hidden className="text-xs">{tampilRiwayat ? '▾' : '▸'}</span> Laporan yang sudah diproses{' '}
+            <span className="font-normal text-slate-600">({selesai.length})</span>
           </button>
-          {tampilRiwayat && <ul className="divide-y divide-slate-200">{selesai.map(baris)}</ul>}
-        </div>
+          {tampilRiwayat && (
+            <div id="tabel-laporan-diproses" className={WADAH}>
+              <table className="w-full min-w-[880px] text-left">
+                <thead className={THEAD}>
+                  <tr>
+                    {['Tanggal', 'Karya', 'Pelapor', 'Alasan', 'Keputusan', 'Aksi'].map((k) => (
+                      <th key={k} scope="col" className={TH}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {selesai.map((l) => {
+                    const sibuk = diproses === l.kunci
+                    const bisaTayang = l.keputusan === 'hapus' && l.karya.status === 'dihapus'
+                    return (
+                      <tr key={l.kunci} className={BARIS}>
+                        {selUmum(l)}
+                        <td className={`${SEL} whitespace-nowrap text-slate-700`}>
+                          {l.keputusan === 'hapus' ? 'Karya diturunkan' : 'Diabaikan'}
+                        </td>
+                        <td className={`${SEL} whitespace-nowrap`}>
+                          {bisaTayang ? (
+                            <button
+                              type="button"
+                              disabled={sibuk}
+                              onClick={() => setAkanDitayangkan(l)}
+                              className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-navy hover:bg-slate-50 disabled:opacity-60"
+                            >
+                              {sibuk ? 'Memproses...' : 'Tayangkan lagi'}
+                            </button>
+                          ) : (
+                            <span className="text-slate-400" aria-label="Tidak ada aksi">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       <Modal

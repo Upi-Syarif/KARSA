@@ -10,8 +10,8 @@ type KunciTab = 'laporan' | 'akun'
 const TAB_VALID: KunciTab[] = ['laporan', 'akun']
 
 /**
- * Dashboard Admin bergaya halaman detail karya: metadata, judul, dan tab langsung di atas kertas bergrid,
- * isi tab mengalir tanpa kotak pembungkus. Semua angka dan isi diambil dari api/admin/*.
+ * Dashboard Admin: judul dan tab langsung di atas kertas bergrid, isi tab berupa tabel.
+ * Jumlah laporan baru di label tab diambil dari api/admin/statistik.php.
  */
 export function AdminPage() {
   const [params, setParams] = useSearchParams()
@@ -23,16 +23,6 @@ export function AdminPage() {
 
   const statistik = useMuat(apiAdmin.statistik, 'admin-statistik')
   const s = statistik.data
-
-  // Metadata ringkas di atas judul, seperti baris kategori di halaman detail karya.
-  const metadata = s
-    ? [
-        'Admin',
-        s.laporan_baru > 0 ? `${s.laporan_baru} laporan perlu ditinjau` : 'Tidak ada laporan baru',
-        `${s.karya_tayang} karya tayang`,
-        `${s.akun_pemenang} akun pemenang`,
-      ].join(' · ')
-    : 'Admin'
 
   const daftarTab: { kunci: KunciTab; label: string }[] = [
     { kunci: 'laporan', label: s && s.laporan_baru > 0 ? `Laporan Karya (${s.laporan_baru})` : 'Laporan Karya' },
@@ -56,9 +46,7 @@ export function AdminPage() {
 
       <div className="wadah pt-10 sm:pt-14">
         <header>
-          <p className="text-xs font-medium tracking-wide text-slate-600 uppercase">{metadata}</p>
-          <h1 className="mt-1 text-2xl font-bold text-navy sm:text-3xl">Dashboard Admin</h1>
-          <p className="mt-1 text-sm text-slate-600">Tindak lanjuti laporan peserta dan pantau akun tim pemenang.</p>
+          <h1 className="text-2xl font-bold text-navy sm:text-3xl">Dashboard Admin</h1>
         </header>
 
         {/* Tab teks yang menyatu dengan garis pemisah halaman */}
