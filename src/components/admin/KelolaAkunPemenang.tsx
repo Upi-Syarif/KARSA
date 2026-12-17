@@ -132,7 +132,7 @@ export function KelolaAkunPemenang({ onBerubah }: { onBerubah: () => void }) {
             Batal
           </button>
           <button
-            className="btn btn-navy"
+            className="btn btn-danger"
             onClick={() => {
               if (akanDinonaktifkan) void ubahStatus(akanDinonaktifkan, 'nonaktif')
               setAkanDinonaktifkan(null)
