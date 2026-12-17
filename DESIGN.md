@@ -1,6 +1,6 @@
 # DESIGN.md: KARSA
 
-Arah visual KARSA (Katalog Arsip Referensi Sharing Antar Juara). Disusun dari brief pemilik produk.
+Arah visual KARSA (Karya sang Juara). Disusun dari brief pemilik produk.
 
 Dial: ENERGY 2 / RHYTHM 2 / MOTION 2
 

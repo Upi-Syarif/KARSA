@@ -27,7 +27,7 @@ export function Footer() {
         <div className="space-y-4">
           <Logo />
           <p className="max-w-sm text-sm leading-relaxed text-white/65">
-            <strong className="text-white">Katalog Arsip Referensi Sharing Antar Juara.</strong> Tempat belajar dari karya juara
+            <strong className="text-white">Karya sang Juara.</strong> Tempat belajar dari karya juara
             BCC dan BPC, lengkap dengan alasan kenapa karya itu menang, plus sesi konsultasi terjadwal bareng timnya.
           </p>
         </div>

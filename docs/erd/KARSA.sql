@@ -1,5 +1,5 @@
 -- ============================================================
--- KARSA (Katalog Arsip Referensi Sharing Antar Juara)
+-- KARSA (Karya sang Juara)
 -- Skema database dari ERD KARSA (PABW P19)
 -- Dibuat untuk MySQL / MariaDB (XAMPP, phpMyAdmin)
 -- ============================================================

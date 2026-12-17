@@ -1,6 +1,6 @@
 # ERD KARSA
 
-Rancangan basis data KARSA (Katalog Arsip Referensi Sharing Antar Juara), notasi crow's foot.
+Rancangan basis data KARSA (Karya sang Juara), notasi crow's foot.
 
 | Berkas | Isi |
 |---|---|

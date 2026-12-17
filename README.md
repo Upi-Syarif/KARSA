@@ -1,4 +1,4 @@
-# KARSA — Katalog Arsip Referensi Sharing Antar Juara
+# KARSA — Karya sang Juara
 
 Frontend awal KARSA: katalog karya juara BCC/BPC lengkap dengan analisis kemenangan, plus booking konsultasi terjadwal dengan tim juara.
 

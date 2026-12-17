@@ -1,4 +1,4 @@
--- KARSA: Katalog Arsip Referensi Sharing Antar Juara
+-- KARSA: Karya sang Juara
 -- 01_skema.sql: skema relasional (MySQL 8.0.16 ke atas, agar CHECK ditegakkan)
 -- Dijalankan dari basis data kosong. Urutan CREATE: induk lebih dulu.
 
